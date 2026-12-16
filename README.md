@@ -8,6 +8,10 @@
 
 [下載擴充與橋接](https://github.com/kiwimana/wupage-codex-translator/releases/latest) · [問題回報](https://github.com/kiwimana/wupage-codex-translator/issues)
 
+**Firefox v1.17.2 已提供 Mozilla 正式簽署版，安裝後重新啟動 Firefox 仍會保留。**
+
+[下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
+
 ## 桌面帳號翻譯：不保留一般本機聊天紀錄
 
 **翻譯採用獨立的臨時工作，不續接原本的聊天室，也不把譯文保存為永久本機聊天紀錄。** 這裡所說的「沒有紀錄的聊天室」是由官方本機工具執行的臨時翻譯工作，不需要打開可見的聊天視窗；各服務的做法如下。
@@ -32,7 +36,7 @@ Codex 與 Claude 的不保存模式，和 Gemini 的「暫存後清理」有差�
 - 明暗主題、設定頁及 PDF 工作區。
 - 三個帳號服務分別選模型，支援「自動」、預設模型及自訂模型名稱；小視窗可快速切換。
 - 設定頁提供「偵測本機工具」及獨立的「連結帳號」按鈕，預設不偵測、不登入。找到工具不代表已登入。
-- 自動檢查 GitHub 穩定版；Chrome 可透過本機橋接自動安裝，Firefox 臨時載入版提示下載與重新載入。
+- 自動檢查 GitHub 穩定版；Chrome 可透過本機橋接自動安裝，Firefox 正式版提示下載新的 Mozilla 簽署 XPI。
 - 預設手動啟動，停用永久本機譯文快取；Codex 與 Claude 停用此次對話保存，Gemini 使用獨立暫存並於完成、錯誤或取消後清理。
 
 ## 資料會送去哪裡？
@@ -67,23 +71,27 @@ Chrome 版使用公開金鑰固定開發版識別碼 `lfhpgjnpadlfkafdnbeepfpjhf
 
 ## Firefox 安裝（Windows）
 
-需要 Firefox 154+、Node.js 22+，以及至少一個所選工具：Codex、Gemini CLI 或 Claude Code。帳號與可用模型依各工具的方案限制。
+需要 Firefox 154+。選 Microsoft、Google 等內建網路翻譯服務時，可直接使用擴充；若要使用本機帳號翻譯，另需 Windows、Node.js 22+ 及所選 Codex、Gemini CLI 或 Claude Code，帳號與模型依各工具的方案限制。
 
-1. 從本儲存庫的 **Releases** 下載 Firefox 擴充 ZIP 與 Windows 橋接 ZIP，分別解壓縮到固定資料夾。
-2. 安裝你要使用的官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。可以先不登入，完成安裝後再透過擴充的連結按鈕開啟登入。
-3. 在橋接資料夾執行：
+1. 下載 [Firefox v1.17.2 正式簽署 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi)，保留 `.xpi` 檔案。
+2. Firefox 開啟 `about:addons`，按齒輪「所有附加元件的工具」→「從檔案安裝附加元件」，選取 XPI 並確認安裝。**這是永久安裝，正常關閉及重啟 Firefox 後仍會保留。**
+3. 若使用本機帳號，下載 [Windows 橋接 ZIP](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-windows-bridge.zip)，解壓到固定資料夾，並安裝所選官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。在橋接資料夾執行：
 
    ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Browser Firefox
    ```
 
    從原始碼安裝時改用 `.\native-chatgpt\install.ps1`。可加 `-Browser Firefox` 只註冊 Firefox；不指定時支援兩種瀏覽器。可用 `-CodexPath`、`-ClaudePath`、`-GeminiPath` 指定自己的工具完整路徑；Gemini 也支援套件的 JavaScript 入口。Node.js 可用 `-NodePath` 指定。更新此版本時也要更新橋接來源並重跑安裝程式。
 
-4. Firefox 開啟 `about:debugging#/runtime/this-firefox`，選「載入暫用附加元件」，載入擴充 ZIP 解壓縮後的 `manifest.json`。
+4. 在小視窗選擇要使用的翻譯服務。使用一般翻譯服務可直接翻譯；本機帳號模式則依下一步設定自己的工具與登入。
 5. 在小視窗選擇服務及模型；按「偵測／連結」前往設定。先按「偵測本機工具」，找到工具後再按「連結帳號」：Codex 使用 `codex login`；Claude 使用 `claude auth login`；Gemini 在互動視窗選 `Login with Google`。偵測與開啟登入視窗都不等於帳號已通過驗證；只有手動按「測試服務」才送出短句驗證，並使用少量額度。
 6. 重新整理網頁，選擇目標語言，按「翻譯全文」或頁面的「譯」。未按翻譯、測試或連結時，不會主動啟動工具。
 
-發布包未經 Mozilla 簽章，暫用擴充在關閉 Firefox 後需要重新載入。目前附帶橋接安裝程式僅支援 Windows；macOS／Linux 需要另行實作原生主機註冊及啟動器。
+此 XPI 由 Mozilla 簽署並透過 GitHub 自行分發，沒有公開上架 Firefox 附加元件商店。簽署版使用通用識別碼 `codex-translator@wupage.local`，本機橋接名稱為 `org.wupage.codex_bridge`；下載包不包含作者的金鑰、登入資料、設定備份或電腦路徑。附帶橋接安裝程式僅支援 Windows。
+
+若先前使用相同識別碼的暫存版，請先正常重啟 Firefox 結束暫存載入，再安裝 XPI；避免先移除擴充或清除資料，以保留設定。不同識別碼的私人改版需要另外搬移設定與註冊本機橋接，請先保留原有資料。詳細流程見[正式版說明](docs/firefox-signed-release.md)。
+
+Firefox ZIP 保留供開發測試；以 `about:debugging` 載入 `manifest.json` 的方式仍屬暫存安裝，關閉瀏覽器後需要重新載入。
 
 ## 擴充自動更新
 
@@ -97,7 +105,8 @@ Chrome 版使用公開金鑰固定開發版識別碼 `lfhpgjnpadlfkafdnbeepfpjhf
   ```
 
   這必須是只存放擴充檔案、含 `manifest.json` 的獨立資料夾；請保持 Chrome「開發人員模式」開啟，才能重新載入開發版。更新只替換這個指定資料夾，保留瀏覽器裡的翻譯偏好與模型設定，不更新橋接或讀取 AI 登入資料。擴充會在沒有正在執行的翻譯工作時安裝，並等工作結束後重新載入；原本開著的網頁請重新整理。也可手動按「安裝更新」。
-- **Firefox 臨時載入版**：自動檢查並提示新版本；下載 Firefox ZIP、解壓覆蓋原擴充資料夾，再到 `about:debugging#/runtime/this-firefox` 按「重新載入」。目前沒有 Mozilla 簽署包，不能宣稱會像商店擴充一樣自動安裝。
+- **Firefox 正式簽署版**：重新啟動不需重裝。目前 XPI 未設定 Firefox 的 `update_url`；擴充會檢查並提示 GitHub 新版，升級時需手動下載同一識別碼的新簽署 XPI，再從 `about:addons` 安裝。這與商店自動安裝更新的方式不同。
+- **Firefox 開發測試 ZIP**：下載、解壓覆蓋原擴充資料夾，再到 `about:debugging#/runtime/this-firefox` 按「重新載入」；此方式仍是暫存安裝。
 
 下載只使用本專案的 GitHub 穩定 Release，核對版本、Chrome 識別碼與 SHA-256，解壓到隔離目錄後再替換，失敗時保留或還原原檔。不接受網頁提供的下載網址或檔案路徑。這是本機橋接協助更新開發版，並非 Chrome 商店自動更新；[Chrome 說明](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux)、[Firefox 更新說明](https://extensionworkshop.com/documentation/manage/updating-your-extension/)。
 
