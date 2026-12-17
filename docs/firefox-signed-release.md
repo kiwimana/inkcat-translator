@@ -2,7 +2,9 @@
 
 [下載正式 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/wupage-codex-1.18.1-firefox-signed.xpi) · [版本頁](https://github.com/kiwimana/wupage-codex-translator/releases/tag/v1.18.1) · [公開檢查報告](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/FIREFOX-SIGNED-CHECK.json) · [SHA-256 檢查碼](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/FIREFOX-SIGNED-SHA256SUMS.txt)
 
-此版本已取得 Mozilla 簽署，透過 GitHub 自行分發。正式安裝後，正常關閉及重新啟動 Firefox 仍會保留，不需要每次重新載入。此 fork 的來源與授權見 [UPSTREAM.md](../UPSTREAM.md)。
+**狀態：v1.18.1 已送 Mozilla，目前等待審查／簽署。** 下列新版安裝步驟於簽署檔就緒後適用；上方新版 XPI 與簽署檢查報告連結暫不可下載。現有使用者可繼續使用 [v1.17.2 正式簽署版](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi)。
+
+正式 XPI 透過 GitHub 自行分發；正式安裝後，正常關閉及重新啟動 Firefox 仍會保留，不需要每次重新載入。此 fork 的來源與授權見 [UPSTREAM.md](../UPSTREAM.md)。
 
 ## 安裝
 
@@ -36,7 +38,7 @@ Mozilla 簽署機制的官方說明：[Signing and distribution overview](https:
 
 公開安裝包不包含使用者的 API 金鑰、登入檔、Cookie、設定備份、瀏覽器設定檔或 Windows 使用者路徑。本機橋接由安裝者自行註冊，只連接自己的工具。程式中的服務網址、API 欄位定義及公開署名會保留；這些不包含安裝者的實際憑證。完整資料流程見 [PRIVACY.md](../PRIVACY.md)。
 
-v1.17.2 的 56 條靜態警告已分類追查，涉及本機 UI HTML、動態 import、OCR 沙箱、程式庫相容程式碼及 Chrome shadow-root API 替代路徑。v1.18.1 的實際檢查結果以本版本公開檢查報告為準，不將舊版測試數據當作新版結果。
+v1.18.1 的 Mozilla 自動驗證為 0 個錯誤、56 條警告：45 條 HTML 指派／插入、3 條本機動態 import、5 條 eval／Function 相容程式碼、2 條 OCR 沙箱 CSP，以及 1 條有替代路徑的 Chrome shadow-root API。這些類型與前版相同；新加入的設定指引使用固定模板，版本資訊用 textContent 寫入。GitHub 的 1,667 項程式測試及更新清單的 15 項 Python 測試通過。正式 XPI 的雜湊、簽章及背景升級實測，須等 Mozilla 簽署檔就緒後完成，尚未宣稱通過。
 
 發布前核對已簽署 XPI 與本版本公開 Firefox ZIP：執行及資源檔須逐位元組一致，manifest 僅允許 Mozilla 重新序列化；額外檔案僅允許 Mozilla 的 5 個 META-INF 簽署檔。更新清單發布器拒絕識別碼、來源、版本或內容不符的套件，以及版本倒退或同版本更換檔案。Firefox 最終負責驗證簽章的有效性。測試不呼叫真實 AI 翻譯服務。
 

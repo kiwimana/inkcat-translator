@@ -1,3 +1,5 @@
+**Firefox 簽署狀態：已送 Mozilla，等待審查。簽署 XPI 尚未提供下載或進入自動更新清單；請繼續使用既有正式版。**
+
 v1.18.1 加入 Firefox 正式簽署版的原生自動更新。首次由 v1.17.2 或更早版本升級時，先安裝一次本版本 XPI；之後可自動接收 GitHub 上的新簽署正式版。
 
 - [下載 Firefox 正式 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/wupage-codex-1.18.1-firefox-signed.xpi) · [安裝說明](https://github.com/kiwimana/wupage-codex-translator/blob/codex-firefox/docs/firefox-signed-release.md)。簽署檔在 Mozilla 完成簽署後附加至本頁；只有 ZIP 時尚未完成正式發布。

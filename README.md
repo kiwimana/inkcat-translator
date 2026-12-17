@@ -8,7 +8,7 @@
 
 [下載擴充與橋接](https://github.com/kiwimana/wupage-codex-translator/releases/latest) · [問題回報](https://github.com/kiwimana/wupage-codex-translator/issues)
 
-**Firefox v1.18.1 已提供 Mozilla 正式簽署版，安裝後重新啟動 Firefox 仍會保留，並支援從 GitHub 自動更新已簽署正式版。**
+**Firefox v1.18.1 已加入 GitHub 原生自動更新功能，目前等待 Mozilla 審查／簽署。** 簽署完成前，下方新版 XPI 連結尚不可下載，也不會推送到自動更新清單。目前可安裝的 [v1.17.2 正式簽署版](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi) 在重啟後會保留，但尚無原生更新網址。
 
 [下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/wupage-codex-1.18.1-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
 
