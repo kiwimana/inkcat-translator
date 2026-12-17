@@ -1,6 +1,6 @@
 # Firefox 正式版自動更新
 
-v1.18.0 起，Firefox 帳號版 manifest 的 `browser_specific_settings.gecko.update_url` 指向：
+v1.18.1 起，Firefox 帳號版 manifest 的 `browser_specific_settings.gecko.update_url` 指向：
 
 https://raw.githubusercontent.com/kiwimana/wupage-codex-translator/codex-firefox/updates/firefox.json
 
@@ -8,7 +8,7 @@ Mozilla 簽署、GitHub 自行分發，不是公開上架商店。`codex-transla
 
 ## 使用者
 
-先安裝 v1.18.0 正式簽署 XPI。在 `about:addons` → WuPage → 詳細資訊將「允許自動更新」選為「開啟」，之後 Firefox 定期檢查，通常約每日；可用附加元件管理員的「檢查更新」提前檢查。新版本若新增權限，Firefox 可能要求使用者確認。
+先安裝 v1.18.1 正式簽署 XPI。在 `about:addons` → WuPage → 詳細資訊將「允許自動更新」選為「開啟」，之後 Firefox 定期檢查，通常約每日；可用附加元件管理員的「檢查更新」提前檢查。新版本若新增權限，Firefox 可能要求使用者確認。
 
 v1.17.2 或更舊的 XPI 沒有更新網址，需要這一次手動升級；同識別碼直接覆蓋，不要先移除。正常升級保留語言、服務、模型與字幕設定，不需要重新啟動，也不需要安裝或登入本機翻譯工具。以 about:debugging 載入的開發版不屬於此更新通道。
 

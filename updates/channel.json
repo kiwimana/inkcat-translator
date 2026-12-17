@@ -4,5 +4,5 @@
   "branch": "codex-firefox",
   "manifest_path": "updates/firefox.json",
   "update_url": "https://raw.githubusercontent.com/kiwimana/wupage-codex-translator/codex-firefox/updates/firefox.json",
-  "minimum_version": "1.18.0"
+  "minimum_version": "1.18.1"
 }

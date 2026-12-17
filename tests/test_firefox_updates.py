@@ -24,7 +24,7 @@ def archive(files):
     return buffer.getvalue()
 
 
-def fixture(version='1.18.0'):
+def fixture(version='1.18.1'):
     manifest = {'manifest_version': 3, 'name': 'Fixture', 'version': version,
                 'browser_specific_settings': {'gecko': {'id': updates.ADDON_ID,
                     'update_url': updates.UPDATE_URL, 'strict_min_version': '154.0'}}}
@@ -76,11 +76,11 @@ class FirefoxUpdatePublication(unittest.TestCase):
 
     def entry(self):
         return updates.validate_package_contents(self.payloads[self.release['assets'][0]['name']],
-                                                  self.payloads[self.release['assets'][1]['name']], '1.18.0')
+                                                  self.payloads[self.release['assets'][1]['name']], '1.18.1')
 
     def test_signature_structure_manifest_serialization_and_runtime_bytes(self):
         self.signed['manifest.json'] = json.dumps(self.manifest, indent=2)
-        result = updates.validate_package_contents(archive(self.signed), archive(self.files), '1.18.0')
+        result = updates.validate_package_contents(archive(self.signed), archive(self.files), '1.18.1')
         self.assertEqual(result['update_link'], self.release['assets'][0]['browser_download_url'])
         self.assertTrue(result['update_hash'].startswith('sha256:'))
         self.assertEqual(result['applications']['gecko']['strict_min_version'], '154.0')
@@ -88,12 +88,12 @@ class FirefoxUpdatePublication(unittest.TestCase):
     def test_modified_runtime_is_rejected(self):
         self.signed['content.js'] = 'changed runtime'
         with self.assertRaisesRegex(ValueError, 'runtime'):
-            updates.validate_package_contents(archive(self.signed), archive(self.files), '1.18.0')
+            updates.validate_package_contents(archive(self.signed), archive(self.files), '1.18.1')
 
     def test_changed_manifest_is_rejected(self):
         self.signed['manifest.json'] = json.dumps({**self.manifest, 'permissions': ['management']})
         with self.assertRaisesRegex(ValueError, 'manifest differs'):
-            updates.validate_package_contents(archive(self.signed), archive(self.files), '1.18.0')
+            updates.validate_package_contents(archive(self.signed), archive(self.files), '1.18.1')
 
     def test_wrong_identity_feed_and_version_are_rejected(self):
         for field, value in [('id', 'different@example.invalid'), ('update_url', 'https://example.invalid/feed.json')]:
@@ -103,15 +103,15 @@ class FirefoxUpdatePublication(unittest.TestCase):
                 files = {**self.files, 'manifest.json': json.dumps(manifest)}
                 signed = {**self.signed, 'manifest.json': json.dumps(manifest)}
                 with self.assertRaisesRegex(ValueError, 'identity'):
-                    updates.validate_package_contents(archive(signed), archive(files), '1.18.0')
+                    updates.validate_package_contents(archive(signed), archive(files), '1.18.1')
         with self.assertRaisesRegex(ValueError, 'version'):
             updates.validate_package_contents(archive(self.signed), archive(self.files), '1.19.0')
 
     def test_unsigned_zip_and_unexpected_files_are_rejected(self):
         with self.assertRaises(ValueError):
-            updates.validate_package_contents(archive(self.files), archive(self.files), '1.18.0')
+            updates.validate_package_contents(archive(self.files), archive(self.files), '1.18.1')
         with self.assertRaises(ValueError):
-            updates.validate_package_contents(archive({**self.signed, 'extra.js': 'extra'}), archive(self.files), '1.18.0')
+            updates.validate_package_contents(archive({**self.signed, 'extra.js': 'extra'}), archive(self.files), '1.18.1')
 
     def test_private_configuration_and_unsafe_archive_paths_are_rejected(self):
         for name in ['bridge.config.json', '../file.js', 'nested/manifest.json']:
@@ -127,7 +127,7 @@ class FirefoxUpdatePublication(unittest.TestCase):
         with self.assertRaises(ValueError):
             updates.package_files(output.getvalue())
         with self.assertRaisesRegex(ValueError, 'Duplicate JSON'):
-            updates.json_bytes('{"version":"1.18.0","version":"1.19.0"}')
+            updates.json_bytes('{"version":"1.18.1","version":"1.19.0"}')
 
     def test_unsigned_draft_prerelease_and_legacy_releases_wait_for_signing(self):
         for data in [{**self.release, 'draft': True}, {**self.release, 'prerelease': True},

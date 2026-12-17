@@ -18,7 +18,7 @@ async function setup(id="claude-desktop") {
     if(request.type==="GET_OCR_STATUS")return {ok:true,data:{state:"missing",downloaded:0,total:0}};
     return {ok:true};
   });
-  vi.stubGlobal("chrome",{runtime:{id:"test",sendMessage}});
+  vi.stubGlobal("chrome",{runtime:{id:"test",sendMessage,getManifest:()=>({manifest_version:3,name:"Fixture",version:"1.18.1"})}});
   await import("../src/options/index");
   await vi.waitFor(()=>expect(document.querySelector<HTMLElement>("#providerForm")!.dataset.providerId).toBe(id));
   return {sendMessage,settings:()=>settings};
