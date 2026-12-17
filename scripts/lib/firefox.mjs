@@ -6,9 +6,10 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export async function startFirefox(output, extension, preferences = {}) {
+export async function startFirefox(output, extension, preferences = {}, options = {}) {
   await fs.mkdir(output, { recursive: true });
-  const profile = await fs.mkdtemp(path.join(output, 'profile-'));
+  const profile = options.profile || await fs.mkdtemp(path.join(output, 'profile-'));
+  if (!path.resolve(profile).startsWith(path.resolve(output) + path.sep)) throw new Error('Firefox tests require an isolated profile inside the test output');
   const reservation = net.createServer();
   await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
   const port = reservation.address().port;
@@ -99,10 +100,15 @@ export async function startFirefox(output, extension, preferences = {}) {
   };
   try {
     const session = await command('WebDriver:NewSession', { capabilities: { alwaysMatch: { acceptInsecureCerts: false } } });
-    await command('Addon:Install', { path: extension, temporary: true });
+    if (!options.skipInstall) await command('Addon:Install', { path: options.installPackage || extension, temporary: !options.installPackage });
     const manifest = JSON.parse(await fs.readFile(path.join(extension, 'manifest.json'), 'utf8'));
     await command('Marionette:SetContext', { value: 'chrome' });
-    const base = await execute('return WebExtensionPolicy.getByID(arguments[0]).getURL("");', [manifest.browser_specific_settings.gecko.id]);
+    let base = '';
+    for (let attempt = 0; attempt < 100 && !base; attempt++) {
+      base = await execute('return WebExtensionPolicy.getByID(arguments[0])?.getURL("") || "";', [manifest.browser_specific_settings.gecko.id]);
+      if (!base) await delay(100);
+    }
+    if (!base) throw new Error('The test extension did not finish starting');
     await command('Marionette:SetContext', { value: 'content' });
     return { command, execute, executeAsync, base, session, profile, close };
   } catch (error) { await close(); throw error; }

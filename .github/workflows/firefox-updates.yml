@@ -1,0 +1,29 @@
+name: Publish signed Firefox update feed
+on:
+  release:
+    types: [published, edited]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: firefox-update-feed
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'kiwimana/wupage-codex-translator'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex-firefox
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: python -B -m unittest discover -s tests -p 'test_firefox_updates.py'
+      - name: Verify the signed release and advance the HTTPS feed
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/publish-firefox-updates.py --publish

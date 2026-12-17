@@ -3,7 +3,7 @@ interface ManifestV3 {
   permissions: string[];
   content_security_policy: { extension_pages: string; sandbox?: string };
   browser_specific_settings?: {
-    gecko: { id: string; strict_min_version: string; data_collection_permissions: { required: string[] } };
+    gecko: { id: string; strict_min_version: string; update_url?: string; data_collection_permissions: { required: string[] } };
   };
   [key: string]: unknown;
 }

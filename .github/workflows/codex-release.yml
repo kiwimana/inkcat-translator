@@ -43,6 +43,7 @@ jobs:
       - run: npm test -- --maxWorkers=2
       - run: npm run test:native
       - run: python -B -m unittest discover -s tests -p 'test_public_package.py'
+      - run: python -B -m unittest discover -s tests -p 'test_firefox_updates.py'
       - run: npm run build:firefox:codex
       - run: npm run build:chrome:codex
       - run: npm run package:codex
@@ -55,3 +56,7 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" artifacts/*.zip artifacts/SHA256SUMS.txt artifacts/PUBLICATION-CHECK.json --verify-tag --title "WuPage Codex 翻譯 $GITHUB_REF_NAME" --notes-file docs/release-notes.md
           fi
+      - name: Publish Firefox updates when the signed XPI is available
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/publish-firefox-updates.py --publish

@@ -1,18 +1,11 @@
-v1.17.2 提供 Firefox Mozilla 正式簽署包，並修正影片字幕未跟隨目前翻譯服務的問題。
+v1.18.0 加入 Firefox 正式簽署版的原生自動更新。首次由 v1.17.2 或更早版本升級時，先安裝一次本版本 XPI；之後可自動接收 GitHub 上的新簽署正式版。
 
-## Firefox 正式簽署安裝包
+- [下載 Firefox 正式 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.0/wupage-codex-1.18.0-firefox-signed.xpi) · [安裝說明](https://github.com/kiwimana/wupage-codex-translator/blob/codex-firefox/docs/firefox-signed-release.md)。簽署檔在 Mozilla 完成簽署後附加至本頁；只有 ZIP 時尚未完成正式發布。
+- 在 about:addons → WuPage → 詳細資訊將「允許自動更新」設為「開啟」。Firefox 定期檢查，並非 GitHub 發布後即時更新；可手動「檢查更新」。新增權限時仍可能需要確認。
+- 固定的 HTTPS 更新清單只提供 Mozilla 簽署 XPI。Firefox 檢查 SHA-256 與簽章；未簽署 ZIP 不會推送。一般升級保留原有語言、翻譯服務、模型與字幕偏好。
+- 更新不需要本機橋接或 AI 登入，不包含使用者 API、私人設定、登入檔或機器路徑。工作流只用當次 GITHUB_TOKEN 更新清單，不保存 Mozilla 或 AI 憑證。
+- 原有 Chrome 開發版橋接更新方式保留；Firefox 與 Chrome ZIP、Windows 橋接及來源 ZIP 繼續提供。
 
-- [下載 Mozilla 簽署 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi)：從 `about:addons` → 齒輪 →「從檔案安裝附加元件」安裝，重新啟動 Firefox 後仍會保留。
-- [安裝與版本資訊](https://github.com/kiwimana/wupage-codex-translator/blob/codex-firefox/docs/firefox-signed-release.md) · [公開簽署檢查報告](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/FIREFOX-SIGNED-CHECK.json) · [SHA-256](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/FIREFOX-SIGNED-SHA256SUMS.txt)。
-- 由 Mozilla 簽署、GitHub 自行分發；識別碼為 `codex-translator@wupage.local`。沒有公開上架 Firefox 商店，目前更新仍需手動安裝新的簽署 XPI。
-- 安裝包沒有使用者的 API 金鑰、登入資料、設定備份或機器路徑；56 條靜態警告已分類檢查，相關測試與隔離 Firefox 正式安裝、重啟驗證通過。
-- 簽署包維持原 v1.17.2 程式內容，來源提交為 `29a4759bf10185b5e8741a73103a0533be741236`。原有 Firefox 開發 ZIP 與 Chrome ZIP 繼續提供。
+[更新清單與維護方式](https://github.com/kiwimana/wupage-codex-translator/blob/codex-firefox/docs/firefox-updates.md) · [正式包核對報告](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.0/FIREFOX-SIGNED-CHECK.json) · [SHA-256](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.0/FIREFOX-SIGNED-SHA256SUMS.txt)
 
-## 字幕翻譯服務修正
-
-- 移除帳號版把非帳號服務強制改成 ChatGPT 的舊邏輯。網頁與影片字幕使用同一個目前選擇的服務。
-- 字幕設定可選 Microsoft、Google 及其他已啟用服務；選 Codex、Gemini 或 Claude 時保留該服務設定的模型。
-- 播放中切換服務會取消舊請求，避免晚回覆混入新譯文。服務停用或不可用會明確提示，不默默回退 ChatGPT。
-- 保留四種播放模式、逾時續譯、字幕外觀與浮球動畫設定。未啟用翻譯時，切換選項不會自行啟動工作。
-
-更新後請重新整理影片網頁，再選擇要使用的翻譯服務。
+更新後請重新整理原本開著的影片網頁，讓該頁使用新版內容腳本。

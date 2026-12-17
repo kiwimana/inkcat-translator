@@ -31,3 +31,5 @@ Chrome 模式是 `chrome-chatgpt`，輸出 `dist-chrome-chatgpt/`；保留 modul
 預譯續譯回歸：`test-video-preload-firefox.mjs` 另會真正讓本機 HTTP 請求超過字幕期限，驗證逾時後自動縮小批次、保留已完成字幕，以及失敗後從可見按鈕接續。`tests/video-subtitles.test.ts` 驗證兩次重試上限與停止取消；桌面橋接在 175 秒保護期限後無訊息結束時，回報逾時而非誤提示登入。
 
 `npm run test:video-preload:firefox -- --accounts` 以帳號版建置驗證影片確實走選取的 HTTP 模擬服務，並在播放中切換服務。樣本會先複製擴充並改寫測試用橋接識別，避免回歸時連到真實帳號。`tests/video-youtube-control.test.ts` 涵蓋 Microsoft、Google、三個本機帳號、停用／不存在的服務，以及忽略舊服務晚回覆。
+
+Firefox 自動更新通道、簽署發布與隔離背景升級驗證見 [firefox-updates.md](firefox-updates.md)。更新 UI 單元測試為 tests/extension-update-ui.test.ts，通道邊界為 tests/browser-manifest.test.ts；scripts/test-firefox-updates.mjs 使用真正 Mozilla 簽署 XPI 及公開 HTTPS 更新清單，但不呼叫 AI。

@@ -1,3 +1,11 @@
+import firefoxChannel from "../../updates/channel.json";
+
+export const FIREFOX_UPDATE_URL = firefoxChannel.update_url;
+export function supportsFirefoxAutomaticUpdates(manifest: chrome.runtime.Manifest): boolean {
+  const settings = manifest.browser_specific_settings as { gecko?: { update_url?: string } } | undefined;
+  return settings?.gecko?.update_url === FIREFOX_UPDATE_URL;
+}
+
 export const UPDATE_API = "https://api.github.com/repos/kiwimana/wupage-codex-translator/releases/latest";
 export const RELEASES_URL = "https://github.com/kiwimana/wupage-codex-translator/releases/latest";
 export const UPDATE_KEY = "wupage.extensionUpdate.v1";

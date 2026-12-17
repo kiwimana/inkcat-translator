@@ -4,6 +4,7 @@ import { browserManifest } from "../build/manifest";
 import { accountManifest } from "../build/account-manifest";
 import chromeIdentity from "../native-chatgpt/chrome-extension.json";
 import { createHash } from "node:crypto";
+import firefoxChannel from "../updates/channel.json";
 
 describe("browser package boundaries", () => {
   it("builds the account version for Chrome with a fixed ID, native messaging and module service worker", () => {
@@ -15,6 +16,8 @@ describe("browser package boundaries", () => {
     expect(id).toBe(chromeIdentity.extensionId);
     const firefox = accountManifest(manifest, true);
     expect(firefox).not.toHaveProperty("key");expect(firefox.browser_specific_settings?.gecko.id).toBe("codex-translator@wupage.local");
+    expect(firefox.browser_specific_settings?.gecko.update_url).toBe(firefoxChannel.update_url);
+    expect(browserManifest(manifest, true).browser_specific_settings?.gecko).not.toHaveProperty("update_url");
     expect(firefox.permissions).not.toContain("offscreen");expect(manifest).not.toHaveProperty("key");
   });
   it("preserves the Chromium manifest and leaves the shared source untouched", () => {

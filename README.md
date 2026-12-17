@@ -8,9 +8,9 @@
 
 [下載擴充與橋接](https://github.com/kiwimana/wupage-codex-translator/releases/latest) · [問題回報](https://github.com/kiwimana/wupage-codex-translator/issues)
 
-**Firefox v1.17.2 已提供 Mozilla 正式簽署版，安裝後重新啟動 Firefox 仍會保留。**
+**Firefox v1.18.0 已提供 Mozilla 正式簽署版，安裝後重新啟動 Firefox 仍會保留，並支援從 GitHub 自動更新已簽署正式版。**
 
-[下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
+[下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.0/wupage-codex-1.18.0-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
 
 ## 桌面帳號翻譯：不保留一般本機聊天紀錄
 
@@ -36,7 +36,7 @@ Codex 與 Claude 的不保存模式，和 Gemini 的「暫存後清理」有差�
 - 明暗主題、設定頁及 PDF 工作區。
 - 三個帳號服務分別選模型，支援「自動」、預設模型及自訂模型名稱；小視窗可快速切換。
 - 設定頁提供「偵測本機工具」及獨立的「連結帳號」按鈕，預設不偵測、不登入。找到工具不代表已登入。
-- 自動檢查 GitHub 穩定版；Chrome 可透過本機橋接自動安裝，Firefox 正式版提示下載新的 Mozilla 簽署 XPI。
+- 自動檢查 GitHub 穩定版；Chrome 可透過本機橋接自動安裝，Firefox 正式版由瀏覽器自動更新已簽署 XPI。
 - 預設手動啟動，停用永久本機譯文快取；Codex 與 Claude 停用此次對話保存，Gemini 使用獨立暫存並於完成、錯誤或取消後清理。
 
 ## 資料會送去哪裡？
@@ -73,9 +73,9 @@ Chrome 版使用公開金鑰固定開發版識別碼 `lfhpgjnpadlfkafdnbeepfpjhf
 
 需要 Firefox 154+。選 Microsoft、Google 等內建網路翻譯服務時，可直接使用擴充；若要使用本機帳號翻譯，另需 Windows、Node.js 22+ 及所選 Codex、Gemini CLI 或 Claude Code，帳號與模型依各工具的方案限制。
 
-1. 下載 [Firefox v1.17.2 正式簽署 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi)，保留 `.xpi` 檔案。
+1. 下載 [Firefox v1.18.0 正式簽署 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.0/wupage-codex-1.18.0-firefox-signed.xpi)，保留 `.xpi` 檔案。
 2. Firefox 開啟 `about:addons`，按齒輪「所有附加元件的工具」→「從檔案安裝附加元件」，選取 XPI 並確認安裝。**這是永久安裝，正常關閉及重啟 Firefox 後仍會保留。**
-3. 若使用本機帳號，下載 [Windows 橋接 ZIP](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-windows-bridge.zip)，解壓到固定資料夾，並安裝所選官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。在橋接資料夾執行：
+3. 若使用本機帳號，下載 [Windows 橋接 ZIP](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.0/wupage-codex-1.18.0-windows-bridge.zip)，解壓到固定資料夾，並安裝所選官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。在橋接資料夾執行：
 
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Browser Firefox
@@ -95,7 +95,7 @@ Firefox ZIP 保留供開發測試；以 `about:debugging` 載入 `manifest.json`
 
 ## 擴充自動更新
 
-**v1.9.1 是第一次提供更新功能的版本。** 舊版請先手動下載新版擴充與橋接；之後可由小視窗底部的版本按鈕，或設定頁「擴充更新」管理更新。
+**Firefox 從 v1.18.0 起支援瀏覽器原生自動更新。** v1.17.2 或更舊版本先安裝一次 v1.18.0 正式簽署 XPI；同識別碼覆蓋升級會保留設定，不要先移除擴充。之後不用每次下載安裝。小視窗底部版本按鈕及設定頁「擴充更新」可查看說明。
 
 - 預設每 6 小時向本儲存庫 GitHub Release 檢查穩定版，可關閉；也可按「立即檢查」。小視窗會提示新版，不會送出網頁內容或啟動 AI 登入。
 - **Chrome 自動安裝**：先將新版橋接解壓到原橋接資料夾，執行下列指令（把路徑換成在 `chrome://extensions` 載入的擴充資料夾），再到設定頁開啟「自動安裝 Chrome 更新」。預設不自動覆寫檔案。
@@ -105,10 +105,10 @@ Firefox ZIP 保留供開發測試；以 `about:debugging` 載入 `manifest.json`
   ```
 
   這必須是只存放擴充檔案、含 `manifest.json` 的獨立資料夾；請保持 Chrome「開發人員模式」開啟，才能重新載入開發版。更新只替換這個指定資料夾，保留瀏覽器裡的翻譯偏好與模型設定，不更新橋接或讀取 AI 登入資料。擴充會在沒有正在執行的翻譯工作時安裝，並等工作結束後重新載入；原本開著的網頁請重新整理。也可手動按「安裝更新」。
-- **Firefox 正式簽署版**：重新啟動不需重裝。目前 XPI 未設定 Firefox 的 `update_url`；擴充會檢查並提示 GitHub 新版，升級時需手動下載同一識別碼的新簽署 XPI，再從 `about:addons` 安裝。這與商店自動安裝更新的方式不同。
+- **Firefox 正式簽署版**：在 `about:addons` → WuPage → 詳細資訊，將「允許自動更新」設為「開啟」。Firefox 透過固定的 [HTTPS 更新清單](https://raw.githubusercontent.com/kiwimana/wupage-codex-translator/codex-firefox/updates/firefox.json) 定期下載本儲存庫的新簽署 XPI，驗證 SHA-256 與 Mozilla 簽章後安裝，保留原有設定。一般約每日檢查，並非 GitHub 發布後立即更新；可在附加元件管理員手動「檢查更新」。新增權限時可能需要確認，不會繞過 Firefox 的確認。此功能不需要本機橋接；關閉擴充自己的 6 小時版本提示，不會關閉 Firefox 的原生更新。詳見 [更新維護說明](docs/firefox-updates.md)。
 - **Firefox 開發測試 ZIP**：下載、解壓覆蓋原擴充資料夾，再到 `about:debugging#/runtime/this-firefox` 按「重新載入」；此方式仍是暫存安裝。
 
-下載只使用本專案的 GitHub 穩定 Release，核對版本、Chrome 識別碼與 SHA-256，解壓到隔離目錄後再替換，失敗時保留或還原原檔。不接受網頁提供的下載網址或檔案路徑。這是本機橋接協助更新開發版，並非 Chrome 商店自動更新；[Chrome 說明](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux)、[Firefox 更新說明](https://extensionworkshop.com/documentation/manage/updating-your-extension/)。
+Chrome 橋接下載只使用本專案的 GitHub 穩定 Release，核對版本、Chrome 識別碼與 SHA-256，解壓到隔離目錄後再替換，失敗時保留或還原原檔。不接受網頁提供的下載網址或檔案路徑。這是本機橋接協助更新開發版，並非 Chrome 商店自動更新；[Chrome 說明](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux)、[Firefox 更新說明](https://extensionworkshop.com/documentation/manage/updating-your-extension/)。
 
 ## YouTube 雙語字幕
 
