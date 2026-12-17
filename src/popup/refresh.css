@@ -4,8 +4,7 @@ body { width: 352px; min-width: 352px; color-scheme: var(--wp-color-scheme, ligh
 .popup-top { gap: 16px; }
 header { min-height: 42px; }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand-mark { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; color: var(--wp-on-accent); background: var(--wp-accent); }
-.brand-mark svg { width: 22px; height: 22px; }
+.brand-mark { flex: none; }
 h1 { font-size: 18px; letter-spacing: -.5px; line-height: 1.25; }
 .brand-description { margin: 3px 0 0; color: var(--wp-muted); font-size: 10px; letter-spacing: .8px; }
 #openOptions { width: 34px; min-height: 34px; border: 1px solid var(--wp-border); border-radius: 11px; background: var(--wp-surface); }

@@ -4,7 +4,7 @@
 
 這是 [mr-wuliu/wupage](https://github.com/mr-wuliu/wupage) 的非官方衍生 **fork**，保留原作者的提交歷史。`codex-firefox` 是本改版分支，同時提供 Chrome 與 Firefox 版，加入本機帳號橋接、繁體中文介面、紫色明暗主題與 YouTube AI 雙語字幕；`main` 保留上游版本供後續同步。不是 OpenAI 或原專案的官方產品。
 
-![明暗介面](docs/ui-preview.png)
+[![Firefox 的 WuPage 明亮與深色翻譯面板](docs/firefox-popup-preview.png)](docs/firefox-signed-release.md#firefox-使用畫面)
 
 [下載擴充與橋接](https://github.com/kiwimana/wupage-codex-translator/releases/latest) · [問題回報](https://github.com/kiwimana/wupage-codex-translator/issues)
 

@@ -56,8 +56,7 @@ button.appearance-delete { color: var(--wp-danger); background: var(--wp-danger-
 .appearance-preview-area > p { margin: 14px 0 0; line-height: 1.7; }
 .appearance-preview { position: relative; box-sizing: border-box; min-height: 357px; padding: 18px; border: 1px solid var(--wp-border); border-radius: 10px; background: var(--wp-background); color: var(--wp-foreground); font: 12px/1.6 system-ui, sans-serif; }
 .appearance-preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 22px; }
-.appearance-preview-brand { display: flex; align-items: center; gap: 7px; color: var(--wp-accent); font-size: 16px; font-weight: 800; }
-.appearance-preview-brand span { color: var(--wp-foreground); font-size: 12px; font-weight: 600; }
+.appearance-preview-brand { display: flex; align-items: center; gap: 7px; color: var(--wp-foreground); font-size: 12px; font-weight: 600; }
 .appearance-preview-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--wp-border); border-radius: 5px; color: var(--wp-muted); background: var(--wp-surface); font-size: 11px; }
 .appearance-preview-chip svg { width: 10px; height: 10px; }
 .appearance-preview-card { --preview-muted: color-mix(in srgb, var(--wp-selection-foreground) 65%, var(--wp-selection-background)); padding: 16px; border: 1px solid color-mix(in srgb, var(--wp-selection-foreground) 18%, var(--wp-selection-background)); border-radius: 8px; color: var(--wp-selection-foreground); background: var(--wp-selection-background); }

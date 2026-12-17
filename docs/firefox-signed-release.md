@@ -6,6 +6,18 @@
 
 正式 XPI 透過 GitHub 自行分發；正式安裝後，正常關閉及重新啟動 Firefox 仍會保留，不需要每次重新載入。此 fork 的來源與授權見 [UPSTREAM.md](../UPSTREAM.md)。
 
+## Firefox 使用畫面
+
+**網頁翻譯。** 點開工具列上的 WuPage，選擇目標語言及翻譯服務，再按「翻譯全文」。介面可切換明亮或深色模式。
+
+![Firefox 的 WuPage 翻譯小視窗，左側明亮模式、右側深色模式](firefox-popup-preview.png)
+
+**雙語字幕。** 點播放器上的 AI 字幕按鈕開啟選單，選「僅本次開啟字幕翻譯」即可開始。開啟「顯示原文」時，原字幕與譯文會上下排列。
+
+![Firefox 示範播放器上的雙語字幕，上方英文原文，下方繁體中文譯文](firefox-subtitle-preview.png)
+
+畫面擷取自 Firefox 的開發版本，影片使用示範素材。新版黑貓圖示已加入開發版，既有簽署包仍顯示各自發布時的圖示。
+
 ## 安裝
 
 1. 使用 Firefox 154 或更新版本，下載 `wupage-codex-1.18.1-firefox-signed.xpi`。

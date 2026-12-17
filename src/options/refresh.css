@@ -3,8 +3,7 @@ body { color-scheme: var(--wp-color-scheme, light); font-size: 14px; line-height
 .settings { grid-template-columns: 218px minmax(0, 880px); gap: 36px; width: min(1150px, calc(100% - 64px)); padding: 40px 0; }
 .settings-sidebar { gap: 30px; top: 32px; }
 .settings-brand { display: flex; align-items: center; gap: 10px; }
-.settings-brand > span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; color: var(--wp-on-accent); background: var(--wp-accent); }
-.settings-brand svg { width: 22px; height: 22px; }
+.settings-brand > img { flex: none; }
 .settings-header h1 { font-size: 21px; letter-spacing: -.6px; }
 .settings-header p { margin: 10px 0 0; color: var(--wp-muted); font-size: 12px; }
 .settings-nav { gap: 5px; }
