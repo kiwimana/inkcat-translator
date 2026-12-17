@@ -183,7 +183,7 @@ export async function translateContextImage(srcUrl: string): Promise<{ started: 
   try {
     const selected = contextTarget;
     const settings = await sendRuntimeRequest<ExtensionSettings>({ type: "GET_SETTINGS" });
-    if (!settings.imageTranslationEnabled) throw new Error("请先在 WuPage 设置中安装 OCR 模型并开启图片翻译。");
+    if (!settings.imageTranslationEnabled) throw new Error("请先在墨貓翻譯設定中安装 OCR 模型并开启图片翻译。");
     setImageTranslationEnabled(true);
     let image: HTMLImageElement | undefined;
     if (selected && (selected.source === srcUrl || selected.image.src === srcUrl)) {

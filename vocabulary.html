@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>單字本 · 墨貓翻譯</title>
+  <link rel="icon" type="image/png" href="/icons/icon-32.png" />
+  <script type="module" src="/src/vocabulary/index.ts"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/icons/icon-48.png" width="44" height="44" alt="" />
+      <div><h1>單字本</h1><p>查看你主動收藏的單字和譯文。</p></div>
+      <a href="/options.html#selectionTranslationSettings">划詞設定</a>
+    </header>
+    <div class="filters">
+      <label>搜尋<input id="search" type="search" placeholder="單字、釋義或譯文" /></label>
+      <label>排序<select id="sort"><option value="recent">最近收藏</option><option value="term">依單字排序</option></select></label>
+      <label>收藏日期<select id="date"><option value="all">全部</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option></select></label>
+    </div>
+    <p id="status" role="status">正在讀取收藏…</p>
+    <ul id="entries"></ul>
+  </main>
+</body>
+</html>

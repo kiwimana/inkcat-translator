@@ -15,6 +15,7 @@ import {
 } from "./legacy-scientific";
 import { videoPlatform } from "../video/platforms";
 import { clearTranslationTypography, linkTranslationTypography } from "./translation-typography";
+import { tiktokCommentBody } from "./tiktok-content";
 
 export interface TextSegment {
   id: string;
@@ -149,6 +150,7 @@ const SKIP_SELECTORS = [
   ".js-repo-nav"
 ];
 const SKIP_SELECTOR = SKIP_SELECTORS.join(",");
+const SIDEBAR_PROSE_SKIP_SELECTOR = SKIP_SELECTORS.filter(selector => selector !== "aside").join(",");
 const VISIBLE_ARIA_HIDDEN_SKIP_SELECTOR = SKIP_SELECTORS.filter(
   (selector) => selector !== "[aria-hidden='true']"
 ).join(",");
@@ -800,6 +802,8 @@ function restoreStableReplacement(id: string): void {
 }
 
 export function findTranslatableParagraph(start: Element | null): Element | null {
+  const comment = start && tiktokCommentBody(start);
+  if (comment && !shouldSkipElement(start!)) return comment;
   if (start?.closest(CODE_SELECTOR) && !isInlineCodeInReadableText(start)) {
     return findCodeCommentBlock(start);
   }
@@ -1593,6 +1597,7 @@ function groupTextSegments(
   const groupedSegments: TextSegment[] = [];
   const trackedSourceNodes = new Set(trackedNodes.map((entry) => entry.node));
   for (const [block, groupNodes] of groups) {
+    const tiktokComment = tiktokCommentBody(block) === block;
     if (block.matches(YOUTUBE_DESCRIPTION_SELECTOR)) {
       for (const line of getYouTubeDescriptionLines(block, groupNodes, visibility)) {
         const id = line.nodes[0].id;
@@ -1637,6 +1642,7 @@ function groupTextSegments(
     if (
       singleNodeBlock &&
       readable!.text === nodeText &&
+      !tiktokComment &&
       !isLegacyScientificProseBlock(block) &&
       !block.matches(`summary, label, li, ${X_POST_TEXT_SELECTOR}, ${YOUTUBE_COMMENT_SELECTOR}, ${YOUTUBE_TITLE_SELECTOR}`)
     ) continue;
@@ -1645,7 +1651,7 @@ function groupTextSegments(
     const sourceNodes = completeGroupedSourceNodes(block, groupNodes, visibility, trackedSourceNodes);
     trackedGroups.push({
       id, nodes: sourceNodes, block, mode: authoredLines ? "block" : getRenderMode(block), authoredLines,
-      preserveWhitespace: block.matches(YOUTUBE_COMMENT_SELECTOR)
+      preserveWhitespace: tiktokComment || block.matches(YOUTUBE_COMMENT_SELECTOR)
     });
     if (singleNodeBlock) {
       if (readable!.tokens.length) protectedTokensById.set(id, readable!.tokens);
@@ -1857,6 +1863,8 @@ function findGroupingBlock(element: Element | null): Element | null {
 }
 
 function computeGroupingBlock(element: Element): Element | null {
+  const tiktokComment = tiktokCommentBody(element);
+  if (tiktokComment) return tiktokComment;
   const youtubeTitle = element.closest(YOUTUBE_TITLE_SELECTOR);
   if (youtubeTitle) return youtubeTitle;
   const description = element.closest(YOUTUBE_DESCRIPTION_SELECTOR);
@@ -2022,6 +2030,7 @@ function decideSkipElement(
   if (element.closest(`.${TRANSLATION_CLASS},kbd,samp`)) return true;
   if (element.closest(videoPlatform()?.captions ?? ".vjs-text-track-display,.plyr__captions,.jw-captions")) return true;
   if (element.closest(REDDIT_METADATA_SELECTOR)) return true;
+  if (tiktokCommentBody(element)) return Boolean(element.closest(SIDEBAR_PROSE_SKIP_SELECTOR));
   if (isInsideCodeBlock(element)) return false;
   if (isCompactControlText(element)) {
     return Boolean(element.closest(COMPACT_CONTROL_SKIP_SELECTOR));
@@ -2306,6 +2315,10 @@ function insertGroupedTranslation(
   displayMode: TranslationDisplayMode = "bilingual"
 ): void {
   const { block, insertionBefore, insertionAfter, mode } = group;
+  if (group.preserveWhitespace && tiktokCommentBody(block) === block) {
+    block.after(translation);
+    return;
+  }
   if (group.authoredLines) {
     translation.setAttribute("data-wupage-container", "authored-lines");
     block.after(translation);
@@ -2340,6 +2353,7 @@ function insertGroupedTranslation(
 
 function getRenderMode(element: Element | null): RenderMode {
   if (!element) return "inline";
+  if (tiktokCommentBody(element) === element) return "block";
   if (element.matches(YOUTUBE_TITLE_SELECTOR)) return "block";
   if (isLegacyScientificProseBlock(element)) return "block";
   if (element.matches(X_POST_TEXT_SELECTOR)) return "block";

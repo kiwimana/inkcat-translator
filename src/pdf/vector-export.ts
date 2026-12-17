@@ -4,7 +4,7 @@ import { PDFDocument, PDFName, PDFRawStream, PDFContentStream, PDFDict, PDFArray
   setTextRenderingMode, TextRenderingMode, setFillingRgbColor, setStrokingRgbColor,
   setLineWidth, pushGraphicsState, popGraphicsState, type PDFPage } from "pdf-lib";
 import { removePdfText } from "./content-stream";
-import type { RasterPdfPage } from "./export";
+import { addExportPage, drawRasterPdfPage, type RasterPdfPage } from "./export";
 
 export interface PdfExportText {
   text: string;
@@ -36,8 +36,8 @@ export async function buildSearchablePdf(pages: RasterPdfPage[], title: string, 
   fontBytes: Uint8Array): Promise<Uint8Array> {
   const output = await PDFDocument.create();
   output.setTitle(title);
-  output.setCreator("WuPage");
-  output.setProducer("WuPage PDF Translator");
+  output.setCreator("墨貓翻譯");
+  output.setProducer("墨貓 PDF 翻譯");
   output.registerFontkit({ create: (data) => {
     const font = fontkit.create(data);
     const createSubset = font.createSubset.bind(font);
@@ -69,12 +69,17 @@ export async function buildSearchablePdf(pages: RasterPdfPage[], title: string, 
   const rewritten = new Map<PDFRawStream, PDFRef>();
   for (let index = 0; index < pages.length; index++) {
     const source = pages[index], scene = source.scene;
-    if (scene?.unchanged && original) {
+    if (scene?.unchanged && original && !source.original) {
       const [page] = await output.copyPages(original, [index]);
       output.addPage(page);
       continue;
     }
-    const page = output.addPage([source.width, source.height]);
+    const { page, translationX } = addExportPage(output, source);
+    if (source.original) await drawRasterPdfPage(page, source, 0, source.original);
+    if (scene?.unchanged) {
+      await drawRasterPdfPage(page, source, translationX);
+      continue;
+    }
     let vector = false;
     if (graphics && scene && !optionalLayers) {
       const sourcePage = graphics.getPage(index);
@@ -83,18 +88,15 @@ export async function buildSearchablePdf(pages: RasterPdfPage[], title: string, 
         const embedded = await output.embedPage(sourcePage,
           { left: crop.x, bottom: crop.y, right: crop.x + crop.width, top: crop.y + crop.height },
           v.length === 6 ? [v[0], -v[1], v[2], -v[3], v[4], source.height - v[5]] : undefined);
-        page.drawPage(embedded, { x: 0, y: 0, xScale: 1, yScale: 1 });
+        page.drawPage(embedded, { x: translationX, y: 0, xScale: 1, yScale: 1 });
         vector = true;
       }
     }
-    if (!vector) {
-      const image = source.format === "png" ? await output.embedPng(source.imageBytes) : await output.embedJpg(source.imageBytes);
-      page.drawImage(image, { x: 0, y: 0, width: source.width, height: source.height });
-    }
+    if (!vector) await drawRasterPdfPage(page, source, translationX);
     if (!scene) continue;
     if (vector) for (const image of scene.images) {
       const embedded = await output.embedPng(image.bytes);
-      page.drawImage(embedded, { x: image.x, y: source.height - image.y - image.height, width: image.width, height: image.height });
+      page.drawImage(embedded, { x: translationX + image.x, y: source.height - image.y - image.height, width: image.width, height: image.height });
     }
     if (!font || !scene.text.length) continue;
     const fontName = page.node.newFontDictionary(font.name, font.ref);
@@ -108,7 +110,7 @@ export async function buildSearchablePdf(pages: RasterPdfPage[], title: string, 
         : run.bold ? TextRenderingMode.FillAndOutline : TextRenderingMode.Fill),
       setLineWidth(run.size * 0.018), setFillingRgbColor(r, g, b), setStrokingRgbColor(r, g, b),
       setFontAndSize(fontName, run.size),
-      setTextMatrix(natural > 0 ? run.width / natural : 1, 0, 0, 1, run.x, source.height - run.y), showText(encoded));
+      setTextMatrix(natural > 0 ? run.width / natural : 1, 0, 0, 1, translationX + run.x, source.height - run.y), showText(encoded));
     }
     page.pushOperators(endText(), popGraphicsState());
   }

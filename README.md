@@ -1,16 +1,16 @@
-# WuPage Codex 翻譯 · Chrome／Firefox
+# 墨貓翻譯 · Chrome／Firefox
 
 繁體中文網頁與影片雙語翻譯擴充套件。網頁及影片字幕使用**目前選擇的翻譯服務**，不會把 Microsoft、Google 等服務改送 ChatGPT。也可選用使用者自己電腦上的 Codex、Gemini CLI 或 Claude Code；本機帳號模式使用安裝者自己的登入，不需填入 API 金鑰，不會自動操作桌面聊天視窗或直接共用其登入。其他服務是否需要金鑰取決於所選使用方式。
 
 這是 [mr-wuliu/wupage](https://github.com/mr-wuliu/wupage) 的非官方衍生 **fork**，保留原作者的提交歷史。`codex-firefox` 是本改版分支，同時提供 Chrome 與 Firefox 版，加入本機帳號橋接、繁體中文介面、紫色明暗主題與 YouTube AI 雙語字幕；`main` 保留上游版本供後續同步。不是 OpenAI 或原專案的官方產品。
 
-[![Firefox 的 WuPage 明亮與深色翻譯面板](docs/firefox-popup-preview.png)](docs/firefox-signed-release.md#firefox-使用畫面)
+[![Firefox 的墨貓翻譯明亮與深色翻譯面板](docs/firefox-popup-preview.png)](docs/firefox-signed-release.md#firefox-使用畫面)
 
 [下載擴充與橋接](https://github.com/kiwimana/wupage-codex-translator/releases/latest) · [問題回報](https://github.com/kiwimana/wupage-codex-translator/issues)
 
-**Firefox v1.18.1 已加入 GitHub 原生自動更新功能，目前等待 Mozilla 審查／簽署。** 簽署完成前，下方新版 XPI 連結尚不可下載，也不會推送到自動更新清單。目前可安裝的 [v1.17.2 正式簽署版](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi) 在重啟後會保留，但尚無原生更新網址。
+**墨貓翻譯 v1.19.0** 新增 PDF 跨頁查找、左右雙語 PDF、整軌字幕下載、詞彙表與單字本。[版本與功能來源](docs/upstream-integration.md)
 
-[下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/wupage-codex-1.18.1-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
+[下載現有 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.17.2/wupage-codex-1.17.2-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
 
 ## 桌面帳號翻譯：不保留一般本機聊天紀錄
 
@@ -62,18 +62,28 @@ Codex 與 Claude 的不保存模式，和 Gemini 的「暫存後清理」有差�
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Browser Chrome
    ```
 
-5. 將 WuPage 釘選到工具列。開啟小視窗選服務與模型，按「偵測／連結」到設定頁；先手動偵測，再自行決定是否連結帳號。按「測試服務」才會送出短句並使用少量額度。
+5. 將「墨貓翻譯」釘選到工具列。開啟小視窗選服務與模型，按「偵測／連結」到設定頁；先手動偵測，再自行決定是否連結帳號。按「測試服務」才會送出短句並使用少量額度。
 6. 重新整理要翻譯的網頁，再按「翻譯全文」、懸浮球或 YouTube 的 AI 按鈕。
 
 Chrome 版使用公開金鑰固定開發版識別碼 `lfhpgjnpadlfkafdnbeepfpjhfbdjblb`，橋接僅允許這個精確來源；請保留 `manifest.json` 的 `key`。此公開金鑰只供擴充識別，不是帳號登入金鑰，也不是作者電腦連線資訊。此版以開發人員模式安裝，尚未發布 Chrome 線上應用程式商店。
 
-![Chrome 小視窗與模型選單](docs/chrome-popup.png)
+## 使用畫面
+
+**Chrome 小視窗。** 選翻譯服務和目標語言即可翻譯全文，模型欄位跟著帳號服務切換。
+
+<img alt="Chrome 的墨貓翻譯面板" src="docs/chrome-popup.png" width="352" />
+
+**Chrome 雙語字幕。** 點播放器右下角的 AI 按鈕開啟字幕工具。圖中的擴充控制及雙語字幕實際在 Chrome 運作，原創海岸畫面搭配本機重現的 YouTube 播放器版型。
+
+![Chrome 上的 YouTube 播放器示範，英文及繁體中文字幕上下排列](docs/chrome-youtube-preview.png)
+
+Firefox 可查看[明暗模式與字幕使用畫面](docs/firefox-signed-release.md#firefox-使用畫面)。
 
 ## Firefox 安裝（Windows）
 
 需要 Firefox 154+。選 Microsoft、Google 等內建網路翻譯服務時，可直接使用擴充；若要使用本機帳號翻譯，另需 Windows、Node.js 22+ 及所選 Codex、Gemini CLI 或 Claude Code，帳號與模型依各工具的方案限制。
 
-1. 下載 [Firefox v1.18.1 正式簽署 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/wupage-codex-1.18.1-firefox-signed.xpi)，保留 `.xpi` 檔案。
+1. 下載 [Firefox 正式簽署 XPI](docs/firefox-signed-release.md)，保留 `.xpi` 檔案。
 2. Firefox 開啟 `about:addons`，按齒輪「所有附加元件的工具」→「從檔案安裝附加元件」，選取 XPI 並確認安裝。**這是永久安裝，正常關閉及重啟 Firefox 後仍會保留。**
 3. 若使用本機帳號，下載 [Windows 橋接 ZIP](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/wupage-codex-1.18.1-windows-bridge.zip)，解壓到固定資料夾，並安裝所選官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。在橋接資料夾執行：
 
@@ -105,7 +115,7 @@ Firefox ZIP 保留供開發測試；以 `about:debugging` 載入 `manifest.json`
   ```
 
   這必須是只存放擴充檔案、含 `manifest.json` 的獨立資料夾；請保持 Chrome「開發人員模式」開啟，才能重新載入開發版。更新只替換這個指定資料夾，保留瀏覽器裡的翻譯偏好與模型設定，不更新橋接或讀取 AI 登入資料。擴充會在沒有正在執行的翻譯工作時安裝，並等工作結束後重新載入；原本開著的網頁請重新整理。也可手動按「安裝更新」。
-- **Firefox 正式簽署版**：在 `about:addons` → WuPage → 詳細資訊，將「允許自動更新」設為「開啟」。Firefox 透過固定的 [HTTPS 更新清單](https://raw.githubusercontent.com/kiwimana/wupage-codex-translator/codex-firefox/updates/firefox.json) 定期下載本儲存庫的新簽署 XPI，驗證 SHA-256 與 Mozilla 簽章後安裝，保留原有設定。一般約每日檢查，並非 GitHub 發布後立即更新；可在附加元件管理員手動「檢查更新」。新增權限時可能需要確認，不會繞過 Firefox 的確認。此功能不需要本機橋接；關閉擴充自己的 6 小時版本提示，不會關閉 Firefox 的原生更新。詳見 [更新維護說明](docs/firefox-updates.md)。
+- **Firefox 正式簽署版**：在 `about:addons` → 墨貓翻譯 → 詳細資訊，將「允許自動更新」設為「開啟」。Firefox 透過固定的 [HTTPS 更新清單](https://raw.githubusercontent.com/kiwimana/wupage-codex-translator/codex-firefox/updates/firefox.json) 定期下載本儲存庫的新簽署 XPI，驗證 SHA-256 與 Mozilla 簽章後安裝，保留原有設定。一般約每日檢查，並非 GitHub 發布後立即更新；可在附加元件管理員手動「檢查更新」。新增權限時可能需要確認，不會繞過 Firefox 的確認。此功能不需要本機橋接；關閉擴充自己的 6 小時版本提示，不會關閉 Firefox 的原生更新。詳見 [更新維護說明](docs/firefox-updates.md)。
 - **Firefox 開發測試 ZIP**：下載、解壓覆蓋原擴充資料夾，再到 `about:debugging#/runtime/this-firefox` 按「重新載入」；此方式仍是暫存安裝。
 
 Chrome 橋接下載只使用本專案的 GitHub 穩定 Release，核對版本、Chrome 識別碼與 SHA-256，解壓到隔離目錄後再替換，失敗時保留或還原原檔。不接受網頁提供的下載網址或檔案路徑。這是本機橋接協助更新開發版，並非 Chrome 商店自動更新；[Chrome 說明](https://developer.chrome.com/docs/extensions/how-to/distribute/host-on-linux)、[Firefox 更新說明](https://extensionworkshop.com/documentation/manage/updating-your-extension/)。
@@ -135,7 +145,7 @@ v1.9.2 避免舊、新內容腳本反覆搬動按鈕，並略過與控制列無�
 
 - **此網站自動翻譯**：記住此網站，自動翻譯後續影片。預設關閉，更新不會替你開啟；YouTube 首頁預覽不會自動翻譯。關閉後下次影片恢復手動，當前影片可選「停止本次字幕翻譯」。
 - **僅本次開啟字幕翻譯**：開始／停止目前影片，保留網站自動規則。
-- **下載字幕**：原文、已完成譯文或雙語，支援 SRT／WebVTT。下載不會額外啟動整部影片翻譯；譯文只有已完成並保留於記憶體的部分，即時字幕的時間是估計值。
+- **下載字幕**：原文、已完成譯文或雙語，支援 SRT／WebVTT。預設下載已完成部分。可明確選擇「補譯整條字幕軌」，用目前服務補譯剩餘內容再下載。即時字幕的時間是估計值。
 - **字幕設定**：目標語言、服務、原字幕語言；原文與譯文字體大小、字體、字重、字色、上下排列、原文顯示、共用黑色圓角底板、背景不透明度與字幕高度。外觀調整不重新翻譯，可一鍵還原外觀。
 - 按 Esc、關閉按鈕或點選單外即可關閉。也可先聚焦 AI 按鈕，再按 Shift+F10 或鍵盤選單鍵。
 

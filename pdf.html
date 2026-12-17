@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PDF 翻译 · WuPage</title>
+    <title>PDF 翻譯 · 墨貓翻譯</title>
     <script type="module" src="/src/pdf/index.ts"></script>
   </head>
   <body>
@@ -12,7 +12,7 @@
         <a class="brand" href="pdf.html" aria-label="返回 PDF 翻译首页">
           <span class="brand-mark" aria-hidden="true">W</span>
           <span>
-            <strong>WuPage</strong>
+            <strong>墨貓翻譯</strong>
             <small>PDF 双语阅读</small>
           </span>
         </a>
@@ -37,11 +37,31 @@
             <select id="provider" aria-label="翻译服务"></select>
           </label>
           <button id="replaceDocument" type="button" class="ghost-button" hidden>打开新文档</button>
+          <button id="pdfFindToggle" type="button" class="ghost-button" hidden aria-controls="pdfFindBar" aria-expanded="false" aria-keyshortcuts="Control+f Meta+f">查找</button>
           <button id="downloadDocument" type="button" class="ghost-button" hidden disabled>下载译文</button>
+          <label class="compact-select pdf-export-layout" id="pdfExportLayoutField" hidden>
+            <span class="visually-hidden">PDF 下載格式</span>
+            <select id="pdfExportLayout" aria-label="PDF 下載格式">
+              <option value="translated">僅譯文</option>
+              <option value="bilingual">左右雙語</option>
+            </select>
+          </label>
           <button id="pdfFontAction" type="button" class="pdf-font-action" hidden aria-label="安装 PDF 导出完整字体包" title="安装 PDF 导出完整字体包"><span data-wupage-icon="wrench" aria-hidden="true"></span></button>
           <button id="translateDocument" type="button" class="primary-button" disabled>
               <span>翻译附近页面</span>
           </button>
+        </div>
+        <div id="pdfFindBar" class="pdf-find" role="search" aria-label="查找 PDF 文字" hidden>
+          <input id="pdfFindInput" type="search" placeholder="查找文件文字" aria-label="查找文件文字" autocomplete="off" spellcheck="false" />
+          <select id="pdfFindScope" aria-label="查找範圍">
+            <option value="both">原文與譯文</option>
+            <option value="original">原文</option>
+            <option value="translation">譯文</option>
+          </select>
+          <output id="pdfFindStatus" for="pdfFindInput pdfFindScope" aria-live="polite" aria-atomic="true"></output>
+          <button id="pdfFindPrevious" type="button" title="上一筆" aria-label="上一筆" data-wupage-icon="arrow-down-03" disabled></button>
+          <button id="pdfFindNext" type="button" title="下一筆" aria-label="下一筆" data-wupage-icon="arrow-down-03" disabled></button>
+          <button id="pdfFindClose" type="button" title="關閉查找" aria-label="關閉查找" data-wupage-icon="cross"></button>
         </div>
       </header>
 
@@ -101,6 +121,7 @@
           <p id="loadingDetail">准备解析文档…</p>
         </div>
       </div>
+      <div id="pdfDropOverlay" class="pdf-drop-overlay" aria-hidden="true" hidden><strong>放開以開啟 PDF</strong></div>
 
       <dialog id="pdfFontDialog" class="pdf-font-dialog" aria-labelledby="pdfFontTitle" aria-describedby="pdfFontDescription">
         <h2 id="pdfFontTitle">安装完整字体，提升导出效果</h2>

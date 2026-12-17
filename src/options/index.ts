@@ -25,6 +25,7 @@ import { isDoubaoBrowserSupported } from "../shared/doubao";
 import { formatDoubaoStatus, isDoubaoProviderUnavailable, syncDoubaoTargetControls } from "../shared/doubao-ui";
 import { renderUiIcons, uiIconMarkup } from "../shared/ui-icons";
 import { setupExtensionUpdateUI } from "../shared/extension-update-ui";
+import { parseGlossaryRows } from "../shared/glossary";
 
 renderUiIcons();
 setupExtensionUpdateUI(document.querySelector("#extensionUpdates"));
@@ -80,6 +81,7 @@ const autoTranslationControls = setupAutoTranslationControls(
 );
 const frameTranslationEnabled = query<HTMLInputElement>("#frameTranslationEnabled");
 const frameTranslationExcluded = query<HTMLTextAreaElement>("#frameTranslationExcluded");
+const glossaryRows = query<HTMLTextAreaElement>("#glossaryRows");
 
 const LLM_MODEL_OPTIONS = [
   "gpt-4o-mini",
@@ -199,6 +201,7 @@ function render(): void {
   const frameTranslation = normalizeFrameTranslation(settings.frameTranslation);
   frameTranslationEnabled.checked = frameTranslation.enabled;
   frameTranslationExcluded.value = frameTranslation.excludeMatches.join("\n");
+  glossaryRows.value = (settings.glossary ?? []).map(term => [term.site, term.source, term.target].join("\t")).join("\n");
   renderLanguageOptions(targetLang, settings.targetLang, TARGET_LANGUAGES);
   renderLanguageOptions(sourceLang, settings.sourceLang, SOURCE_LANGUAGES);
   chunkSize.value = String(settings.chunkSize);
@@ -928,6 +931,14 @@ async function restoreDefaults(): Promise<void> {
 }
 
 function readSettingsFromForm(): ExtensionSettings {
+  let glossary: ExtensionSettings["glossary"];
+  try { glossary = parseGlossaryRows(glossaryRows.value); }
+  catch (error) {
+    settingsNavigation.reveal(glossaryRows);
+    glossaryRows.closest("details")!.open = true;
+    glossaryRows.focus();
+    throw error;
+  }
   let appearance: ReturnType<typeof appearanceControls.read>;
   try { appearance = appearanceControls.read(); }
   catch (error) {
@@ -963,6 +974,7 @@ function readSettingsFromForm(): ExtensionSettings {
   return {
     ...settings,
     appearance,
+    glossary,
     shortcuts: shortcutControls.read(),
     localShortcuts: shortcutControls.readLocal(),
     shortcutEnabled: shortcutControls.readEnabled(),

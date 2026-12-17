@@ -18,6 +18,8 @@ import { DOUBAO_PROTOCOL_VERSION } from "../shared/doubao";
 import { withDoubaoDeadline } from "./doubao";
 import { detectSourceLanguage } from "./source-language";
 import { sameLanguageIndexes } from "./same-language";
+import { glossaryForSite } from "../shared/glossary";
+import { glossaryProtection } from "./glossary";
 
 const providerLimiters = new Map<string, ProviderLimiter>();
 const debugTasks: TranslationDebugTask[] = [];
@@ -33,6 +35,7 @@ export interface TranslationTaskOptions {
   signal?: AbortSignal;
   priority?: boolean;
   persistentCache?: boolean;
+  websiteUrl?: string;
 }
 
 export async function translateWithSettings(
@@ -123,6 +126,8 @@ async function translateConfigured(
   const providerId = providerConfig.id;
   const provider = createProvider(providerConfig);
   const performance = getEffectiveProviderPerformance(settings, providerId);
+  const glossary = glossaryForSite(settings.glossary, options.websiteUrl);
+  const protectTerm = glossaryProtection(glossary);
   // Model/prompt/source-language changes must not keep serving old translations.
   // Scheduling and presentation fields stay out of the fingerprint: renaming a
   // provider or tuning its concurrency must not discard the whole cache.
@@ -130,7 +135,8 @@ async function translateConfigured(
     ? `${providerId}.${await sha256(JSON.stringify({ version: CACHE_KEY_VERSION, provider: cacheStableProviderConfig(providerConfig), sourceLang: request.sourceLang ?? "auto",
       ...(providerConfig.type === "firefox-local" ? { models: LOCAL_MODELS.map(({ id, version }) => [id, version]) } : {}),
       ...(providerConfig.type === "doubao-web" ? { doubaoProtocolVersion: DOUBAO_PROTOCOL_VERSION, translateService: "1" } : {}),
-      ...(request.preservePlaceholders ? { protectedTextVersion: 1 } : {}) }))}`
+      ...(request.preservePlaceholders ? { protectedTextVersion: 1 } : {}),
+      ...(glossary.length ? { glossary } : {}) }))}`
     : providerId;
   const cachedTranslations = new Map<number, string>();
   const uncachedTexts: string[] = [];
@@ -158,7 +164,12 @@ async function translateConfigured(
 
   const runProviderTexts = (texts: string[]) =>
     runProviderTask(providerConfig, request, texts, performance, settings.concurrency, async () => {
-      const result = await translateProviderTexts(providerConfig, provider, request, texts, signal);
+      const terms = protectTerm && texts.map(protectTerm);
+      const result = terms?.some(Boolean)
+        ? (await translateProviderTexts(providerConfig, provider, { ...request, preservePlaceholders: true },
+          texts.map((text, index) => terms[index]?.masked ?? text), signal))
+          .map((text, index) => terms[index]?.restore(text) ?? text)
+        : await translateProviderTexts(providerConfig, provider, request, texts, signal);
       signal?.throwIfAborted();
       assertTranslationResponse(result, texts.length);
       return result;

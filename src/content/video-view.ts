@@ -18,7 +18,8 @@ export interface VideoViewActions {
   import: (file: File) => void;
   offset: (seconds: number) => void;
   panel?: (open: boolean) => void;
-  download?: (mode: SubtitleExportMode, format: SubtitleExportFormat) => void;
+  download?: (mode: SubtitleExportMode, format: SubtitleExportFormat, complete: boolean) => void;
+  cancelDownload?: () => void;
 }
 
 const styles = `
@@ -203,10 +204,11 @@ export class VideoView {
         <button class="reset-style" type="button">還原字幕外觀</button>
         </div>
         <div class="download-content" hidden>
-          <label class="field">字幕內容<select class="download-mode"><option value="bilingual">雙語（已完成部分）</option><option value="translation">譯文（已完成部分）</option><option value="original">原文字幕</option></select></label>
+          <label class="field">字幕內容<select class="download-mode"><option value="bilingual">雙語</option><option value="translation">僅譯文</option><option value="original">原文字幕</option></select></label>
           <label class="field">檔案格式<select class="download-format"><option value="srt">SRT</option><option value="vtt">WebVTT</option></select></label>
-          <p class="download-help">下載不會額外啟動翻譯。譯文只包含目前已完成並保留在記憶體中的字幕；即時字幕時間為估計值。</p>
-          <button class="save-subtitles" type="button">下載字幕檔</button><p class="export-status" role="status"></p>
+          <label class="field">下載範圍<select class="download-scope"><option value="ready">已完成字幕</option><option value="complete">補譯整條字幕軌</option></select></label>
+          <p class="download-help">選擇「補譯整條字幕軌」後，按下載才會用目前服務翻譯未完成字幕。原文可直接下載，即時字幕的時間為估計值。</p>
+          <button class="save-subtitles" type="button">下載字幕檔</button><button class="reset-style cancel-download" type="button" hidden>取消下載</button><p class="export-status" role="status"></p>
         </div>
         <p class="status" role="status"></p><button class="retry" type="button" hidden>重试读取</button>
       </section><div class="notice" role="status" hidden></div>`;
@@ -226,7 +228,11 @@ export class VideoView {
     this.on(query(".open-settings"), "click", () => this.showPage("settings"));
     this.on(query(".open-download"), "click", () => this.showPage("download"));
     this.on(query(".back"), "click", () => this.showPage("menu"));
-    this.on(query(".save-subtitles"), "click", () => actions.download?.(query<HTMLSelectElement>(".download-mode").value as SubtitleExportMode, query<HTMLSelectElement>(".download-format").value as SubtitleExportFormat));
+    const downloadMode = query<HTMLSelectElement>(".download-mode");
+    const downloadScope = query<HTMLSelectElement>(".download-scope");
+    this.on(downloadMode, "change", () => { downloadScope.disabled = downloadMode.value === "original"; });
+    this.on(query(".save-subtitles"), "click", () => actions.download?.(downloadMode.value as SubtitleExportMode, query<HTMLSelectElement>(".download-format").value as SubtitleExportFormat, downloadScope.value === "complete"));
+    this.on(query(".cancel-download"), "click", () => actions.cancelDownload?.());
     this.on(query(".settings"), "click", () => this.setPanel(this.panel.hidden));
     this.on(query(".close"), "click", () => this.dismissPanel());
     this.on(this.retry, "click", () => actions.retry());
@@ -317,6 +323,7 @@ export class VideoView {
 
   downloadState(busy: boolean, message: string): void {
     this.root.querySelector<HTMLButtonElement>(".save-subtitles")!.disabled = busy;
+    this.root.querySelector<HTMLButtonElement>(".cancel-download")!.hidden = !busy;
     this.setText(this.root.querySelector(".export-status")!, message);
   }
 

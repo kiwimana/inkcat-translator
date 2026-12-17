@@ -1,6 +1,9 @@
 import { paintFormulaText } from "./math-rendering";
 import type { PdfTextBlock } from "./model";
 import type { PdfExportScene, PdfExportText } from "./vector-export";
+import type { PDFDocument, PDFPage } from "pdf-lib";
+
+export type PdfExportLayout = "translated" | "bilingual";
 
 export interface RasterPdfPage {
   width: number;
@@ -8,6 +11,17 @@ export interface RasterPdfPage {
   imageBytes: Uint8Array;
   format: "jpeg" | "png";
   scene?: PdfExportScene;
+  original?: Uint8Array;
+}
+
+export function addExportPage(document: PDFDocument, source: RasterPdfPage) {
+  const translationX = source.original ? source.width : 0;
+  return { page: document.addPage([translationX + source.width, source.height]), translationX };
+}
+
+export async function drawRasterPdfPage(page: PDFPage, source: RasterPdfPage, x: number, bytes = source.imageBytes): Promise<void> {
+  const image = source.format === "png" ? await page.doc.embedPng(bytes) : await page.doc.embedJpg(bytes);
+  page.drawImage(image, { x, y: 0, width: source.width, height: source.height });
 }
 
 export async function buildRasterPdf(
@@ -24,20 +38,13 @@ export async function buildRasterPdf(
   const { PDFDocument } = await import("pdf-lib");
   const document = await PDFDocument.create();
   document.setTitle(title);
-  document.setCreator("WuPage");
-  document.setProducer("WuPage PDF Translator");
+  document.setCreator("墨貓翻譯");
+  document.setProducer("墨貓 PDF 翻譯");
 
   for (const source of pages) {
-    const image = source.format === "png"
-      ? await document.embedPng(source.imageBytes)
-      : await document.embedJpg(source.imageBytes);
-    const page = document.addPage([source.width, source.height]);
-    page.drawImage(image, {
-      x: 0,
-      y: 0,
-      width: source.width,
-      height: source.height
-    });
+    const { page, translationX } = addExportPage(document, source);
+    if (source.original) await drawRasterPdfPage(page, source, 0, source.original);
+    await drawRasterPdfPage(page, source, translationX);
   }
 
   return document.save({ useObjectStreams: true });
@@ -206,12 +213,12 @@ export async function canvasToJpegBytes(
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-export function translatedPdfFileName(sourceName: string): string {
+export function translatedPdfFileName(sourceName: string, layout: PdfExportLayout = "translated"): string {
   const base = sourceName
     .replace(/\.pdf$/iu, "")
     .replace(/[<>:"/\\|?*\u0000-\u001f]/gu, "_")
     .trim();
-  return `${base || "document"}-translated.pdf`;
+  return `${base || "document"}-${layout}.pdf`;
 }
 
 export function downloadPdfBytes(bytes: Uint8Array, fileName: string): void {

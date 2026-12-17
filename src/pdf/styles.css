@@ -103,6 +103,49 @@ select:focus-visible,
   backdrop-filter: blur(16px);
 }
 
+.pdf-find {
+  grid-column: 1 / -1;
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  margin-bottom: 2px;
+  border: 1px solid #dbd0ef;
+  border-radius: 12px;
+  background: #f7f3ff;
+  color: #302245;
+}
+.pdf-find input, .pdf-find select, .pdf-find button {
+  min-height: 34px;
+  padding: 3px 9px;
+  border: 1px solid #dbd0ef;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+}
+.pdf-find input { width: min(228px, 28vw); }
+.pdf-find output { min-width: 9ch; padding-inline: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pdf-find button svg { width: 15px; height: 15px; vertical-align: middle; }
+.pdf-find button:enabled:hover, .pdf-find button:focus-visible { background: #eaddff; }
+#pdfFindPrevious svg { transform: rotate(180deg); }
+::highlight(pdf-match) { background-color: #bc9af9a6; }
+::highlight(pdf-current) { background-color: #ffbd61; }
+.pdf-drop-overlay {
+  position: fixed;
+  z-index: 40;
+  inset: 12px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border: 2px dashed #b69aef;
+  border-radius: 22px;
+  color: #382259;
+  background: #f4edffeb;
+  font-size: 22px;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -165,6 +208,7 @@ select:focus-visible,
 
 .toolbar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;

@@ -7,6 +7,7 @@ import { SELECTION_TRANSLATION_STYLES } from "./selection-translation-styles";
 import { normalizeShortcutEnabled } from "../shared/shortcuts";
 import { formatLocalShortcut, matchesLocalShortcut, normalizeLocalShortcuts } from "../shared/local-shortcuts";
 import { uiIconMarkup } from "../shared/ui-icons";
+import { normalizeVocabularyTerm, type VocabularySnapshot } from "../shared/vocabulary";
 
 const HOST_ID = "wupage-selection-tools";
 const EXCLUDED = "input,textarea,select,button,[contenteditable]:not([contenteditable='false']),[role='textbox'],#wupage-selection-tools,#wupage-floating-hitbox,#wupage-floating-menu,#wupage-debug-panel,#wupage-image-tools";
@@ -42,7 +43,7 @@ export class SelectionTranslationController {
     this.settings = settings;
     this.host = document.createElement("div");
     this.host.id = HOST_ID;
-    this.host.style.cssText = "all:initial!important;display:block!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483646!important;";
+    this.host.style.cssText = "all:initial!important;display:none!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483646!important;";
     this.root = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = SELECTION_TRANSLATION_STYLES;
@@ -215,7 +216,8 @@ export class SelectionTranslationController {
     this.range = range.cloneRange(); this.query = query;
     const rects = this.rects();
     this.triggers.replaceChildren();
-    if (!rects.length) return;
+    if (!rects.length) { this.hideOverlay(); return; }
+    this.host.style.setProperty("display", "block", "important");
     const last = rects[rects.length - 1];
     if (this.settings.style === "dot") {
       const button = this.trigger("trigger-dot");
@@ -260,6 +262,7 @@ export class SelectionTranslationController {
     this.stopAudio();
     this.triggers.replaceChildren();
     this.card.hidden = false;
+    this.host.style.setProperty("display", "block", "important");
     this.sourceActions.hidden = true;
     this.sourceError.textContent = "";
     this.word.removeAttribute("aria-invalid");
@@ -368,6 +371,7 @@ export class SelectionTranslationController {
     text.lang = settings.targetLang;
     text.textContent = translated.trim();
     this.body.replaceChildren(text);
+    this.addFavorite({ term: this.query, translation: text.textContent }, version);
   }
 
   private errorMessage(error: unknown): string {
@@ -413,6 +417,29 @@ export class SelectionTranslationController {
       const empty = document.createElement("p"); empty.className = "notice";
       empty.textContent = "未找到词典释义，可切换词典或查看原站。"; this.body.append(empty);
     }
+    this.addFavorite({ term: entry.word, dictionaryProvider: entry.provider,
+      pronunciations: entry.pronunciations.map(({ accent, phonetic }) => ({ accent, phonetic })),
+      meanings: entry.meanings }, version);
+  }
+
+  private addFavorite(entry: VocabularySnapshot, version: number): void {
+    if (!normalizeVocabularyTerm(entry.term)) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "save-vocabulary";
+    button.textContent = "加入單字本";
+    button.addEventListener("click", async () => {
+      if (!this.canRender(version)) return;
+      button.disabled = true;
+      try {
+        await sendRuntimeRequest({ type: "VOCABULARY_SAVE", entry });
+        button.textContent = "已收藏";
+      } catch {
+        button.textContent = "儲存失敗，按一下重試";
+        button.disabled = false;
+      }
+    });
+    this.body.append(button);
   }
 
   private async play(provider: DictionaryProvider, url: string, button: HTMLButtonElement, version: number): Promise<void> {
@@ -448,12 +475,15 @@ export class SelectionTranslationController {
     return true;
   }
 
+  private hideOverlay(): void { this.host.style.setProperty("display", "none", "important"); }
+
   private close(): void {
     window.clearTimeout(this.selectionTimer);
     this.version++;
     if (this.root.activeElement instanceof HTMLElement) this.root.activeElement.blur();
     this.card.hidden = true;
     this.triggers.replaceChildren();
+    this.hideOverlay();
     this.range = undefined;
     this.query = "";
     this.stopAudio();

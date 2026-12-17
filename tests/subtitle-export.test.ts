@@ -1,9 +1,28 @@
-import { describe, expect, it } from "vitest";
-import { SubtitleArchive, serializeSubtitles } from "../src/video/subtitle-export";
+import { describe, expect, it, vi } from "vitest";
+import { completeSubtitleExport, SubtitleArchive, serializeSubtitles } from "../src/video/subtitle-export";
 import { parseSubtitles } from "../src/video/subtitles";
 import { normalizeVideoTranslation } from "../src/shared/video";
 
 describe("subtitle downloads", () => {
+  it("reuses completed lines and translates unique remaining cues without changing their timestamps", async () => {
+    const cues = ["Hello", "Welcome", "Welcome"].map((text, start) => ({ start, end: start + 1, text }));
+    const translate = vi.fn(async () => ["歡迎"]);
+    const signal = new AbortController().signal;
+    const progress = vi.fn();
+    expect(await completeSubtitleExport(cues, new Map([["Hello", "你好"]]), translate, signal, progress))
+      .toEqual(cues.map((cue, index) => ({ ...cue, translation: index ? "歡迎" : "你好" })));
+    expect(translate).toHaveBeenCalledExactlyOnceWith(["Welcome"], signal);
+    expect(progress.mock.calls).toEqual([[1, 2], [2, 2]]);
+  });
+  it("does not offer a complete file after cancellation or a partial reply", async () => {
+    const cues = [{ start: 1, end: 2, text: "Hello" }];
+    const controller = new AbortController();
+    await expect(completeSubtitleExport(cues, new Map(), async () => [], controller.signal, () => {})).rejects.toThrow("完整字幕");
+    await expect(completeSubtitleExport(cues, new Map(), async () => {
+      controller.abort();
+      return ["你好"];
+    }, controller.signal, () => {})).rejects.toMatchObject({ name: "AbortError" });
+  });
   it.each(["srt", "vtt"] as const)("round-trips bilingual Unicode, timestamps and literal markup in %s", format => {
     const cues = [{ start: 3661.234, end: 3665.678, text: "Fish & chips <3\n繁體中文" }];
     const text = serializeSubtitles(cues, format);

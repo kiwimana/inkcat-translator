@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WuPage 设置</title>
+    <title>墨貓翻譯設定</title>
     <link rel="icon" type="image/png" href="/icons/icon-32.png" />
     <script type="module" src="/src/options/index.ts"></script>
   </head>
@@ -11,7 +11,7 @@
     <main class="settings">
       <aside class="settings-sidebar">
         <header class="settings-header">
-          <div class="settings-brand"><img src="/icons/icon-48.png" width="36" height="36" alt="" /><h1>WuPage</h1></div>
+          <div class="settings-brand"><img src="/icons/icon-48.png" width="36" height="36" alt="" /><h1>墨貓翻譯</h1></div>
           <p>打造你的雙語閱讀空間</p>
         </header>
         <nav class="settings-nav" aria-label="设置目录">
@@ -124,6 +124,12 @@
               <textarea id="frameTranslationExcluded" rows="3" spellcheck="false" placeholder="https://example.com/widget/*"></textarea>
               <span class="field-description">每行一个网址规则，* 匹配任意字符。也可写「所在网页规则 =&gt; 嵌入网址规则」，仅排除指定网页中的嵌入内容。</span>
             </label>
+            <details class="glossary-settings">
+              <summary>自訂翻譯詞彙表</summary>
+              <label for="glossaryRows">詞彙規則</label>
+              <textarea id="glossaryRows" rows="5" spellcheck="false" aria-describedby="glossaryHelp" placeholder="example.com&#9;Workspace&#9;工作區"></textarea>
+              <p id="glossaryHelp" class="field-description">從試算表貼上「原文、固定譯法」兩欄，或貼上「網域、原文、固定譯法」三欄。欄位以 Tab 分隔，網域為 * 時適用所有網站。儲存後於下次翻譯套用。</p>
+            </details>
           </section>
 
           <section id="shortcutSettings" class="settings-panel" aria-labelledby="shortcutSettingsTitle" hidden>
@@ -146,6 +152,7 @@
           <section id="selectionTranslationSettings" class="settings-panel" aria-labelledby="selectionTranslationSettingsTitle" hidden>
             <div class="settings-panel-heading">
               <h2 id="selectionTranslationSettingsTitle">划词翻译</h2>
+              <a href="/vocabulary.html" target="_blank" rel="noopener">開啟單字本</a>
             </div>
             <label class="setting-toggle">
               <span>启用划词翻译</span>
@@ -247,7 +254,7 @@
               <aside class="appearance-preview-area" aria-labelledby="appearancePreviewTitle">
                 <div class="appearance-section-heading"><h3 id="appearancePreviewTitle">效果预览</h3><span id="appearancePreviewTone" class="field-description">浅色</span></div>
                 <div id="appearancePreview" class="appearance-preview">
-                  <div class="appearance-preview-toolbar"><span class="appearance-preview-brand"><img src="/icons/icon-16.png" width="16" height="16" alt="" />WuPage</span><span class="appearance-preview-chip">英<span data-wupage-icon="arrow-right" aria-hidden="true"></span>中</span></div>
+                  <div class="appearance-preview-toolbar"><span class="appearance-preview-brand"><img src="/icons/icon-16.png" width="16" height="16" alt="" />墨貓翻譯</span><span class="appearance-preview-chip">英<span data-wupage-icon="arrow-right" aria-hidden="true"></span>中</span></div>
                   <div class="appearance-preview-bilingual">
                     <div class="appearance-preview-page appearance-preview-page-light"><span>浅色网页 · 双色对照</span><p>Discover something wonderful.</p><p class="appearance-preview-translation-light">发现生活中的美好。</p></div>
                     <div class="appearance-preview-page appearance-preview-page-dark"><span>深色网页 · 双色对照</span><p>Discover something wonderful.</p><p class="appearance-preview-translation-dark">发现生活中的美好。</p></div>
@@ -280,7 +287,7 @@
                   <aside class="menu-layout-preview-area" aria-labelledby="popupMenuPreviewTitle">
                     <div class="menu-layout-column-heading"><h3 id="popupMenuPreviewTitle">我的菜单 <span id="popupMenuSelectedCount" class="menu-layout-count"></span></h3><span>拖动排序 · 点击移除</span></div>
                     <div id="popupMenuPreview" class="menu-layout-preview">
-                      <div class="menu-layout-preview-header"><strong>WuPage</strong><span data-wupage-icon="settings" aria-hidden="true"></span></div>
+                      <div class="menu-layout-preview-header"><strong>墨貓翻譯</strong><span data-wupage-icon="settings" aria-hidden="true"></span></div>
                       <div class="menu-layout-preview-language">
                         <span class="menu-layout-preview-select">自动检测<span data-wupage-icon="arrow-down-03" aria-hidden="true"></span></span>
                         <span class="menu-layout-preview-direction" data-wupage-icon="arrow-right" aria-hidden="true"></span>

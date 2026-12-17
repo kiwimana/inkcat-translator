@@ -1,0 +1,19 @@
+:root { font: 15px/1.55 system-ui, sans-serif; color: var(--wp-foreground, #252333); background: var(--wp-background, #f6f5fa); }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 840px; margin: 40px auto; padding: 0 20px 32px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+header h1, header p { margin: 0; }
+header a { margin-left: auto; color: var(--wp-accent, #7354d5); }
+header p, #status, time { color: var(--wp-muted, #665e72); }
+.filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+label { display: grid; gap: 6px; }
+label:first-child { flex: 1 1 220px; }
+input, select, button { padding: 7px 10px; font: inherit; color: inherit; background: var(--wp-surface, #fff); border: 1px solid var(--wp-border, #e6e2ee); border-radius: 9px; }
+button { cursor: pointer; }
+button:hover, button:focus-visible { background: var(--wp-selected, #ede6ff); }
+ul { list-style: none; padding: 0; display: grid; gap: 12px; }
+li { padding: 16px; border: 1px solid var(--wp-border, #e6e2ee); border-radius: 16px; background: var(--wp-surface, #fff); overflow-wrap: anywhere; }
+li h2, li p { margin: 0 0 8px; }
+li p { white-space: pre-wrap; }
+li button { margin-left: 12px; }

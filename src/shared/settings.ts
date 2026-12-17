@@ -12,6 +12,7 @@ import type { ExtensionSettings, ProviderConfig } from "./types";
 import { normalizeFrameTranslation } from "./frame-session";
 import { CHATGPT_BUILD } from "./chatgpt-build";
 import traditionalPresetLabels from "./traditional-preset-labels.json";
+import { normalizeGlossary } from "./glossary";
 
 export async function getSettings(): Promise<ExtensionSettings> {
   const result = await chrome.storage.local.get(SETTINGS_KEY);
@@ -43,6 +44,7 @@ export function normalizeSettings(value: unknown): ExtensionSettings {
   return {
     ...DEFAULT_SETTINGS,
     ...input,
+    glossary: normalizeGlossary(input.glossary),
     ...(input.videoTranslation !== undefined ? { videoTranslation: {
       ...normalizeVideoTranslation(input.videoTranslation), ...(CHATGPT_BUILD ? { enabledSites: [] } : {})
     } } : {}),

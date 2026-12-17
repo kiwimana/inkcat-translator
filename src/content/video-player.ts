@@ -13,7 +13,7 @@ import { MAX_SUBTITLE_FILE_BYTES, parseSubtitles, SubtitleTranslator, subtitleTe
 import { LiveSubtitleTranslator } from "../video/live-subtitles";
 import { CHATGPT_BUILD } from "../shared/chatgpt-build";
 import { YouTubeAiControl } from "./youtube-ai-control";
-import { SubtitleArchive, serializeSubtitles, type SubtitleExportMode, type SubtitleExportFormat } from "../video/subtitle-export";
+import { completeSubtitleExport, SubtitleArchive, serializeSubtitles, subtitleExportCue, type SubtitleExportMode, type SubtitleExportFormat } from "../video/subtitle-export";
 import { dialogueText, humanSubtitlePairs, humanTargetTrack, HumanSubtitlePlayback, originalSubtitleTrack, prepareSubtitleCues } from "../video/subtitle-policies";
 import { subtitleInsets } from "./video-layout";
 
@@ -73,6 +73,7 @@ export class PlayerSubtitleController {
   private controlActionVersion = 0;
   private readonly archive = new SubtitleArchive();
   private originalCues?: () => SubtitleCue[];
+  private loadedAutomaticTrack = false;
   private downloadController?: AbortController;
 
   private get slowAi(): boolean {
@@ -91,7 +92,8 @@ export class PlayerSubtitleController {
       import: file => { void this.importFile(file); },
       offset: value => { this.offset = value; this.live?.reset(); this.tick(); },
       panel: open => { this.youtubeControl?.setSettingsOpen(open); if (open) this.position(true); },
-      download: (mode, format) => { void this.downloadSubtitles(mode, format); }
+      download: (mode, format, complete) => { void this.downloadSubtitles(mode, format, complete); },
+      cancelDownload: () => this.cancelDownload("已取消字幕下載。")
     }, this.site);
     if (getComputedStyle(container).position === "static") {
       this.originalPosition = { value: container.style.getPropertyValue("position"), priority: container.style.getPropertyPriority("position") };
@@ -289,6 +291,7 @@ export class PlayerSubtitleController {
   }
 
   private useTimeline(cues: () => SubtitleCue[], language: string, automatic = false, identity = this.source): void {
+    this.loadedAutomaticTrack = automatic;
     this.originalCues = cues; this.prepareArchive(language, identity); this.usingHumanTranslation = false;
     this.view.host.dataset.subtitleTranslation = "ai";
     this.nativeTrack = undefined;
@@ -514,7 +517,7 @@ export class PlayerSubtitleController {
 
   private clearCaption(): void { this.view.render("", "", this.preferences); this.hideNative(false); this.renderNativeFullscreen("", ""); }
   private state(message: string): void {
-    if (message.includes("API key is required")) message = "当前服务需要 API 密钥。请在 WuPage 设置中填写，或选择已配置的翻译服务。";
+    if (message.includes("API key is required")) message = "当前服务需要 API 密钥。请在墨貓翻譯設定中填写，或选择已配置的翻译服务。";
     else if (message.includes("Extension context invalidated")) message = "扩展已更新或重新加载，请刷新视频页后继续。";
     else if (/message (?:channel|port) closed|Receiving end does not exist|No response from extension runtime/u.test(message)) {
       message = "扩展连接已中断，请点击「重试读取」；如果刚更新过扩展，请刷新视频页。";
@@ -560,6 +563,7 @@ export class PlayerSubtitleController {
       const providerId = value.activeProviderId;
       return JSON.stringify([value.sourceLang, value.targetLang, providerId,
         value.skipSameLanguage !== false,
+        value.glossary ?? [],
         value.providers.find(provider => provider.id === providerId), normalizeVideoTranslation(value.videoTranslation).preferredSource,
         normalizeVideoTranslation(value.videoTranslation).preferHumanSubtitles !== false, normalizeVideoTranslation(value.videoTranslation).optimizeSentences !== false, normalizeVideoTranslation(value.videoTranslation).dialogueOnly === true]);
     };
@@ -621,43 +625,83 @@ export class PlayerSubtitleController {
       provider && "model" in provider ? provider.model : undefined, provider && "engine" in provider ? provider.engine : undefined]));
   }
 
-  private async downloadSubtitles(mode: SubtitleExportMode, format: SubtitleExportFormat): Promise<void> {
+  private async downloadSubtitles(mode: SubtitleExportMode, format: SubtitleExportFormat, complete: boolean): Promise<void> {
     if (!["original", "translation", "bilingual"].includes(mode) || !["srt", "vtt"].includes(format)) return;
     if (this.downloadController || this.disposed) return;
     const controller = new AbortController(), key = mediaKey(); this.downloadController = controller;
     this.view.downloadState(true, "正在準備字幕檔案…");
     try {
-      let cues = mode === "original" ? this.originalCues?.() ?? [] : this.archive.cues(mode, this.preferences.subtitleOrder === "translation-first");
-      if (mode === "original" && !cues.length) {
-        const native = this.source.startsWith("native:") ? this.nativeTracks()[Number(this.source.slice(7))] : this.chooseNative(this.nativeTracks());
-        cues = native?.cues ? Array.from(native.cues).map(cue => ({ start: cue.startTime, end: cue.endTime, text: subtitleText((cue as VTTCue).text) })) : [];
-        if (!cues.length && this.platform?.bridge) {
-          const catalogue = await pageSubtitleCatalogue(controller.signal);
-          if (catalogue?.key === key) {
-            const selected = this.source.startsWith("page:") ? this.source.slice(5) : catalogue.selected ?? catalogue.tracks[0]?.id;
-            if (selected) { const result = await loadPageSubtitles(selected, controller.signal); if (result.key === key) cues = result.cues; }
-          }
+      const translationFirst = this.preferences.subtitleOrder === "translation-first";
+      let cues = this.archive.cues(mode, translationFirst);
+      if (mode === "original" || complete) {
+        const track = await this.readExportTrack(key, controller.signal);
+        controller.signal.throwIfAborted();
+        if (key !== mediaKey()) return;
+        if (mode === "original") {
+          if (track.cues.length) cues = track.cues;
+        } else {
+          const settings = await this.settingsSnapshot.read();
+          controller.signal.throwIfAborted();
+          const request = new VideoRequests(settings, track.language);
+          const prepared = this.processed(() => track.cues, track.language, track.automatic)();
+          const saved = track.current ? this.archive.timelineTranslations() : new Map<string, string>();
+          const translated = await completeSubtitleExport(prepared, saved,
+            (texts, signal) => request.translate(texts, signal), controller.signal,
+            (done, total) => this.view.downloadState(true, `正在準備完整字幕 · ${done} / ${total} 條`));
+          cues = translated.map(cue => subtitleExportCue(cue, mode, translationFirst));
         }
-        if (!cues.length) cues = this.archive.cues("original");
       }
       if (controller.signal.aborted || this.disposed || mediaKey() !== key) return;
       const content = serializeSubtitles(cues.map(cue => ({ ...cue, start: Math.max(0, cue.start + this.offset), end: Math.max(0, cue.end + this.offset) })), format);
-      const url = URL.createObjectURL(new Blob(["\uFEFF", content], { type: format === "vtt" ? "text/vtt;charset=utf-8" : "application/x-subrip;charset=utf-8" }));
+      const url = URL.createObjectURL(new Blob(format === "vtt" ? [content] : ["\uFEFF", content], { type: format === "vtt" ? "text/vtt;charset=utf-8" : "application/x-subrip;charset=utf-8" }));
       const anchor = document.createElement("a"); anchor.href = url;
       const language = (mode === "original" ? this.sourceLanguage : this.settings?.targetLang ?? "auto").replace(/[^\w-]/gu, "").slice(0, 32);
       anchor.download = `wupage-${this.platform?.id ?? "video"}-${language}-${mode}.${format}`;
       anchor.hidden = true; document.documentElement.append(anchor); anchor.click(); anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      this.view.downloadState(false, `已下載 ${cues.length} 段字幕。${mode === "original" ? "" : "譯文僅包含目前已完成的部分，沒有額外啟動翻譯。"}`);
+      this.view.downloadState(false, `已下載 ${cues.length} 段字幕。${mode === "original" || complete ? "" : "譯文僅包含目前已完成的部分。"}`);
     } catch (error) {
       if (!this.disposed && !controller.signal.aborted) this.view.downloadState(false, error instanceof Error ? error.message : String(error));
     } finally { if (this.downloadController === controller) this.downloadController = undefined; }
   }
 
-  private cancelDownload(): void {
+  private async readExportTrack(key: string, signal: AbortSignal) {
+    const current = this.originalCues?.() ?? [];
+    if (current.length) {
+      return { cues: current, language: this.sourceLanguage, current: true,
+        automatic: this.loadedAutomaticTrack };
+    }
+    const settings = await this.settingsSnapshot.read();
+    const preferred = this.preferences.preferredSource !== "auto" ? this.preferences.preferredSource : settings.sourceLang;
+    if (this.source === "file" && this.imported) {
+      return { cues: this.imported.cues, language: settings.sourceLang, current: false, automatic: false };
+    }
+    if (this.platform?.bridge && !this.source.startsWith("native:")) {
+      const catalogue = await pageSubtitleCatalogue(signal);
+      if (catalogue?.key === key) {
+        const selected = this.source.startsWith("page:") ? catalogue.tracks.find(track => track.id === this.source.slice(5))
+          : originalSubtitleTrack(catalogue, preferred, this.preferences.preferHumanSubtitles !== false);
+        if (selected) {
+          const result = await loadPageSubtitles(selected.id, signal);
+          if (result.key === key && result.cues.length) {
+            return { cues: result.cues, language: selected.language || preferred, current: false, automatic: selected.automatic === true };
+          }
+        }
+      }
+    }
+    const tracks = this.nativeTracks();
+    const track = this.source.startsWith("native:") ? tracks[Number(this.source.slice(7))]
+      : this.source.startsWith("page:") ? undefined : this.chooseNative(tracks);
+    const cues = Array.from(track?.cues ?? []).map(cue => ({
+      start: cue.startTime, end: cue.endTime, text: subtitleText("text" in cue ? String(cue.text) : "")
+    })).filter(cue => cue.text);
+    return { cues, language: track?.language || preferred, current: false, automatic: /auto[- ]?generated|自動產生|自动生成/iu.test(track?.label ?? "") };
+  }
+
+  private cancelDownload(message = "字幕設定已變更，請重新下載。"): void {
     if (!this.downloadController) return;
     this.downloadController.abort(); this.downloadController = undefined;
-    this.view.downloadState(false, "字幕設定已變更，請重新下載。");
+    this.view.downloadState(false, message);
   }
 
   position(refreshUi = false): void {

@@ -48,6 +48,9 @@ footer { display: flex; flex: 0 0 auto; justify-content: space-between; align-it
 footer span { min-width: 0; }
 footer a { flex-shrink: 0; margin-left: auto; color: var(--accent); text-decoration: none; }
 footer a:hover { text-decoration: underline; }
+.save-vocabulary { margin-top: 10px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--accent); cursor: pointer; font: inherit; }
+.save-vocabulary:disabled { opacity: .7; cursor: default; }
 @media (prefers-color-scheme: dark) {
   :host { --bg: var(--wp-selection-background, var(--wp-surface, #202a28)); --fg: var(--wp-selection-foreground, var(--wp-foreground, #e6eeea)); --accent: var(--wp-selection-accent, var(--wp-accent, #83d2c5)); }
 }

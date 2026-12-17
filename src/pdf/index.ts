@@ -27,6 +27,7 @@ import {
 } from "./colors";
 import { createEditableTranslationBlock, fitTranslationBlock } from "./editor";
 import { setupPdfFontControl } from "./font-control";
+import { setupPdfFind } from "./find-bar";
 import {
   buildRasterPdf,
   collectPdfExportScene,
@@ -60,6 +61,7 @@ let documentContext: PdfDocumentContext = { context: "", abbreviations: new Map(
 
 interface PdfPageState {
   pageNumber: number;
+  row: HTMLElement;
   pdfWidth: number;
   pdfHeight: number;
   blocks: PdfTextBlock[];
@@ -109,9 +111,11 @@ const provider = query<HTMLSelectElement>("#provider");
 const translateButton = query<HTMLButtonElement>("#translateDocument");
 const replaceButton = query<HTMLButtonElement>("#replaceDocument");
 const downloadButton = query<HTMLButtonElement>("#downloadDocument");
+const exportLayout = query<HTMLSelectElement>("#pdfExportLayout");
 const chooseFileButton = query<HTMLButtonElement>("#chooseFile");
 const fileInput = query<HTMLInputElement>("#fileInput");
 const dropZone = query<HTMLElement>("#dropZone");
+const dropOverlay = query<HTMLElement>("#pdfDropOverlay");
 const urlForm = query<HTMLFormElement>("#urlForm");
 const pdfUrlInput = query<HTMLInputElement>("#pdfUrl");
 const welcomeView = query<HTMLElement>("#welcomeView");
@@ -142,6 +146,8 @@ let renderObserver: IntersectionObserver | undefined;
 let pendingSource: { url: string; autoTranslate: boolean } | undefined;
 let translationSession: PdfTranslationSession | undefined;
 let translationScrollTimer: number | undefined;
+let openingLocal = false;
+const pdfFind = setupPdfFind(getReadingPageNumber, () => renderedPages);
 
 void init();
 
@@ -176,22 +182,7 @@ function bindEvents(): void {
     const file = fileInput.files?.[0];
     if (file) void openLocalPdf(file);
   });
-  dropZone.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    dropZone.classList.add("is-dragging");
-  });
-  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("is-dragging"));
-  dropZone.addEventListener("drop", (event) => {
-    event.preventDefault();
-    dropZone.classList.remove("is-dragging");
-    const file = event.dataTransfer?.files[0];
-    if (!file) return;
-    if (!isPdfFile(file)) {
-      showStatus("请选择 PDF 文件。", "error");
-      return;
-    }
-    void openLocalPdf(file);
-  });
+  bindDocumentDrops();
   urlForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const value = pdfUrlInput.value.trim();
@@ -239,17 +230,57 @@ function onReaderSettingsChange(): void {
   void saveReaderSettings();
 }
 
-async function openLocalPdf(file: File): Promise<void> {
+function bindDocumentDrops(): void {
+  let depth = 0;
+  const listeners = new window.AbortController();
+  const options = { signal: listeners.signal };
+  const busy = () => openingLocal || !loadingOverlay.hidden || downloadButton.classList.contains("is-loading");
+  const reset = () => { depth = 0; dropOverlay.hidden = true; };
+  const accept = (event: DragEvent): boolean => {
+    if (!event.dataTransfer?.types.includes("Files")) return false;
+    event.preventDefault();
+    const blocked = busy();
+    event.dataTransfer.dropEffect = blocked ? "none" : "copy";
+    dropOverlay.hidden = blocked;
+    return true;
+  };
+  window.addEventListener("dragenter", event => { if (accept(event)) depth++; }, options);
+  window.addEventListener("dragover", accept, options);
+  window.addEventListener("dragleave", () => { if (--depth <= 0) reset(); }, options);
+  window.addEventListener("dragend", reset, options);
+  window.addEventListener("pagehide", event => {
+    reset();
+    if (!event.persisted) listeners.abort();
+  }, options);
+  window.addEventListener("drop", event => {
+    const file = event.dataTransfer?.files[0];
+    if (!file && !event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    reset();
+    if (busy()) {
+      showStatus("請等目前的 PDF 作業完成再開啟新檔。", "info");
+    } else if (file) {
+      void openLocalPdf(file, readerView.hidden ? undefined : true);
+    }
+  }, options);
+}
+
+async function openLocalPdf(file: File, autoTranslate = pendingSource?.autoTranslate
+  ?? getPdfLaunchOptions(window.location.href).autoTranslate): Promise<void> {
+  if (openingLocal || !loadingOverlay.hidden || downloadButton.classList.contains("is-loading")) return;
   if (!isPdfFile(file)) {
     showStatus("请选择 PDF 文件。", "error");
     return;
   }
+  openingLocal = true;
   try {
-    const autoTranslate = pendingSource?.autoTranslate ?? getPdfLaunchOptions(window.location.href).autoTranslate;
     await loadPdf(await file.arrayBuffer(), file.name, autoTranslate);
     pendingSource = undefined;
   } catch (error) {
     handleOpenError(error);
+  } finally {
+    openingLocal = false;
+    fileInput.value = "";
   }
 }
 
@@ -320,6 +351,7 @@ async function loadPdf(data: ArrayBuffer, name: string, autoTranslate: boolean):
   pdfDocument = undefined;
   pdfLoadingTask = undefined;
   pageStates = [];
+  pdfFind.setDocument([]);
   documentContext = { context: "", abbreviations: new Map() };
   renderedPages = new Set();
   pageRenderTasks = new Map();
@@ -416,9 +448,11 @@ async function loadPdf(data: ArrayBuffer, name: string, autoTranslate: boolean):
 
   welcomeView.hidden = true;
   readerView.hidden = false;
+  pdfFind.setDocument(pageStates);
   documentSummary.hidden = false;
   replaceButton.hidden = false;
   downloadButton.hidden = false;
+  query<HTMLElement>("#pdfExportLayoutField").hidden = false;
   query<HTMLButtonElement>("#pdfFontAction").hidden = false;
   const hasTranslatableText = pageStates.some((page) => page.blocks.some((block) => block.translatable));
   translateButton.disabled = !hasTranslatableText;
@@ -487,6 +521,7 @@ function createPageState(
   pagesElement.append(row);
   return {
     pageNumber,
+    row,
     pdfWidth: viewport.width,
     pdfHeight: viewport.height,
     blocks,
@@ -546,6 +581,7 @@ async function renderPdfPageOnce(pageState: PdfPageState): Promise<void> {
   renderedPages.add(pageState.pageNumber);
   pageState.canvasShell.classList.add("is-rendered");
   if (pageState.translations && !pageState.translationPending) renderTranslatedPdfPage(pageState);
+  pdfFind.layersChanged();
 }
 
 async function renderOriginalTextLayer(
@@ -686,10 +722,12 @@ function renderTranslatedPdfPage(pageState: PdfPageState): void {
       height: blockLayout.height * coordinateScale,
       onTextChange: (value) => {
         translations[index] = value;
+        pdfFind.translationChanged(pageState);
         updateDownloadButtonState();
       },
       onDelete: () => {
         translations[index] = "";
+        pdfFind.translationChanged(pageState);
         updateDownloadButtonState();
       }
     });
@@ -870,7 +908,8 @@ async function translateDocument(forDownload = false): Promise<PdfTranslationSes
   return session;
 }
 
-function scheduleReadingTranslation(): void {
+function scheduleReadingTranslation(event: Event): void {
+  if (event.type === "scroll" && pdfFind.consumeScroll()) return;
   const session = translationSession;
   if (!session?.followReading) return;
   // Stop dispatching while the viewport is moving; keep at most the two
@@ -1012,13 +1051,16 @@ function renderPageTranslations(page: PdfPageState, translations: string[], cont
   page.translationContext = context;
   page.translationPending = false;
   if (renderedPages.has(page.pageNumber)) renderTranslatedPdfPage(page);
+  pdfFind.translationChanged(page);
 }
 
 async function downloadTranslatedDocument(): Promise<void> {
   if (downloadButton.disabled || !pdfDocument || !pageStates.length) return;
 
   const documentProxy = pdfDocument;
+  const layout = exportLayout.value === "bilingual" ? "bilingual" : "translated";
   downloadButton.disabled = true;
+  exportLayout.disabled = true;
   downloadButton.classList.add("is-loading");
   fontControl.setExporting(true);
   downloadButton.textContent = "选择导出方式…";
@@ -1056,6 +1098,7 @@ async function downloadTranslatedDocument(): Promise<void> {
         height: page.pdfHeight,
         imageBytes,
         format: "jpeg",
+        original: layout === "bilingual" ? canvas === page.canvas ? imageBytes : await canvasToJpegBytes(page.canvas) : undefined,
         scene: choice.fontBytes ? await collectPdfExportScene(page.canvas, page.translationLayer, page.blocks, page.pdfWidth, page.pdfHeight,
           Array.from((await documentProxy.getPage(page.pageNumber)).getViewport({ scale: 1 }).transform ?? [])) : undefined
       });
@@ -1064,7 +1107,7 @@ async function downloadTranslatedDocument(): Promise<void> {
       showStatus(`正在生成译文 PDF：${index + 1} / ${pageStates.length} 页…`, "info", true);
     }
 
-    const fileName = translatedPdfFileName(currentDocumentName);
+    const fileName = translatedPdfFileName(currentDocumentName, layout);
     const bytes = await buildRasterPdf(rasterPages, fileName.replace(/\.pdf$/iu, ""),
       choice.fontBytes ? await documentProxy.getData?.() : undefined, choice.fontBytes);
     if (translationSession !== session || pdfDocument !== documentProxy) return;
@@ -1075,6 +1118,7 @@ async function downloadTranslatedDocument(): Promise<void> {
     showStatus(`下载失败：${error instanceof Error ? error.message : String(error)}`, "error");
   } finally {
     fontControl.setExporting(false);
+    exportLayout.disabled = false;
     downloadButton.classList.remove("is-loading");
     downloadButton.textContent = "下载译文";
     sourceLang.disabled = targetLang.disabled = provider.disabled = false;

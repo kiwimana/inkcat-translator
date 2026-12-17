@@ -420,7 +420,7 @@ function createMenu(): void {
   menu.innerHTML = `
     <div class="wupage-menu-top">
     <div class="wupage-menu-header">
-      <div class="wupage-brand"><span class="wupage-brand-mark" aria-hidden="true">${uiIconMarkup("font")}</span><div><strong>WuPage</strong><span class="wupage-brand-description">雙語閱讀助手</span></div></div>
+      <div class="wupage-brand"><span class="wupage-brand-mark" aria-hidden="true">${uiIconMarkup("font")}</span><div><strong>墨貓翻譯</strong><span class="wupage-brand-description">雙語閱讀助手</span></div></div>
       <button type="button" data-action="settings" aria-label="打开设置" title="打开设置">
         ${uiIconMarkup("settings")}
       </button>

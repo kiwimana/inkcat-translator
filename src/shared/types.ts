@@ -190,6 +190,7 @@ export type DualServiceProviderConfig = Extract<ProviderConfig, DualServiceConfi
 }>;
 
 export interface ExtensionSettings {
+  glossary?: import("./glossary").GlossaryTerm[];
   frameTranslation?: import("./frame-session").FrameTranslationSettings;
   videoTranslation?: VideoTranslationSettings;
   shortcuts?: ShortcutSettings;
@@ -336,6 +337,9 @@ export type RuntimeRequest =
   | { type: "INSTALL_OCR" }
   | { type: "REMOVE_OCR" }
   | { type: "TRANSLATE_PAGE" }
+  | { type: "VOCABULARY_LIST" | "VOCABULARY_EXPORT_RECOVERY" }
+  | { type: "VOCABULARY_SAVE"; entry: import("./vocabulary").VocabularySnapshot }
+  | { type: "VOCABULARY_DELETE"; id: string }
   | { type: "OPEN_VIDEO_SUBTITLES"; tabId?: number; action?: "start" | "stop" | "state" }
   | { type: "VIDEO_FRAME_STATUS"; videos: number; area: number; playing: boolean }
   | ({ type: "TRANSLATE_VIDEO_SUBTITLES"; sessionId: string; requestId: string } & TranslateBatchRequest)

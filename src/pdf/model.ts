@@ -333,16 +333,18 @@ function canJoinParagraph(previous: TextLine, next: TextLine, paragraph: TextLin
 }
 
 function joinParagraphLines(lines: PdfTextLine[]): string {
-  return lines.reduce((text, line) => {
-    if (!text) return line.text;
-    // A discretionary line-end hyphen separates pieces of one word. Keep
-    // genuine compounds (real-time, post-operative) using a conservative list.
-    if (/[a-z]{2,}\s*[-‐]\s*$/iu.test(text) && /^[a-z]/u.test(line.text)) {
-      const prefix = /([a-z]+)\s*[-‐]\s*$/iu.exec(text)?.[1] ?? "";
-      return text.replace(/\s*[-‐]\s*$/u, /^(?:real|time|post|pre|non|cross|two|three|self|well|so)$/iu.test(prefix) ? "-" : "") + line.text;
-    }
-    return `${text} ${line.text}`;
-  }, "");
+  return lines.reduce((text, line) => joinPdfLines(text, line.text), "");
+}
+
+export function joinPdfLines(text: string, next: string): string {
+  if (!text) return next;
+  // Keep genuine compounds while joining words split by a line break.
+  const prefix = /([a-z]{2,})\s*[-‐]\s*$/iu.exec(text)?.[1];
+  if (prefix && /^[a-z]/iu.test(next)) {
+    const hyphen = /^(?:real|time|post|pre|non|cross|two|three|self|well|so)$/iu.test(prefix) ? "-" : "";
+    return text.replace(/\s*[-‐]\s*$/u, hyphen) + next;
+  }
+  return `${text} ${next}`;
 }
 
 function repairSplitWords(items: ReadonlyArray<PdfTextItemLike>): PdfTextItemLike[] {
@@ -367,7 +369,7 @@ function joinText(left: string, right: string): string {
   return `${left} ${right}`;
 }
 
-function isCjk(value: string | undefined): boolean {
+export function isCjk(value: string | undefined): boolean {
   return Boolean(value && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(value));
 }
 

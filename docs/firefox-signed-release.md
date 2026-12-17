@@ -10,19 +10,19 @@
 
 **網頁翻譯。** 點開工具列上的 WuPage，選擇目標語言及翻譯服務，再按「翻譯全文」。介面可切換明亮或深色模式。
 
-![Firefox 的 WuPage 翻譯小視窗，左側明亮模式、右側深色模式](firefox-popup-preview.png)
+![Firefox 的墨貓翻譯小視窗，左側明亮模式、右側深色模式](firefox-popup-preview.png)
 
 **雙語字幕。** 點播放器上的 AI 字幕按鈕開啟選單，選「僅本次開啟字幕翻譯」即可開始。開啟「顯示原文」時，原字幕與譯文會上下排列。
 
 ![Firefox 示範播放器上的雙語字幕，上方英文原文，下方繁體中文譯文](firefox-subtitle-preview.png)
 
-畫面擷取自 Firefox 的開發版本，影片使用示範素材。新版黑貓圖示已加入開發版，既有簽署包仍顯示各自發布時的圖示。
+畫面擷取自 Firefox 的開發版本，影片使用示範素材。「墨貓翻譯」名稱與新版黑貓圖示取自目前的開發版。
 
 ## 安裝
 
 1. 使用 Firefox 154 或更新版本，下載 `wupage-codex-1.18.1-firefox-signed.xpi`。
 2. 開啟 `about:addons`，按齒輪「所有附加元件的工具」，選「從檔案安裝附加元件」。
-3. 選取 XPI 並確認安裝。完成後可在附加元件管理員看到 WuPage。
+3. 選取 XPI 並確認安裝。完成後可在附加元件管理員看到擴充套件。已發布的舊版顯示「WuPage ChatGPT 翻譯」，新版顯示「墨貓翻譯」。
 4. 選擇翻譯服務及目標語言，再重新整理要翻譯的網頁。選 Microsoft、Google 等服務可直接使用；Codex、Gemini CLI、Claude Code 帳號模式另需安裝自己的工具及 [Windows 本機橋接](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.18.1/wupage-codex-1.18.1-windows-bridge.zip)，詳見 [README](../README.md#firefox-安裝windows)。
 
 若先前以 `about:debugging` 載入相同識別碼的暫存版，先正常重啟 Firefox 結束暫存載入，再安裝正式 XPI。避免先移除擴充或清除資料，以保留原有設定。不同識別碼的私人改版需要另外搬移設定與重新註冊橋接，設定不會自動跨識別碼共用。
@@ -40,7 +40,7 @@ Firefox ZIP 與原始碼建置輸出仍供開發測試。以「載入暫用附�
 | 原始碼 | [v1.18.1 原始碼](https://github.com/kiwimana/wupage-codex-translator/tree/v1.18.1) |
 | XPI 大小與 SHA-256 | 以上方公開檢查報告與檢查碼檔為準 |
 
-此 XPI 未公開上架 Firefox 附加元件商店，透過固定的 GitHub HTTPS 更新清單自行分發。v1.18.1 起，在 `about:addons` → WuPage → 詳細資訊將「允許自動更新」設為「開啟」，之後 Firefox 會定期下載已簽署正式版，核對 SHA-256 與 Mozilla 簽章並保留設定。一般約每日檢查，不是即時推送；新增權限可能需要確認。
+此 XPI 未公開上架 Firefox 附加元件商店，透過固定的 GitHub HTTPS 更新清單自行分發。v1.18.1 起，在 `about:addons` → 墨貓翻譯 → 詳細資訊將「允許自動更新」設為「開啟」，之後 Firefox 會定期下載已簽署正式版，核對 SHA-256 與 Mozilla 簽章並保留設定。一般約每日檢查，不是即時推送；新增權限可能需要確認。
 
 v1.17.2 與更早版本沒有更新網址，需要先安裝一次 v1.18.1 簽署 XPI。已有相同識別碼的正式版可直接覆蓋升級，不要先移除；正常升級不需要重啟。詳見 [自動更新維護說明](firefox-updates.md)。
 

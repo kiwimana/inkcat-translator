@@ -22,6 +22,7 @@ import { saveParagraphMode } from "./paragraph-mode";
 import { desktopAccountAction } from "./chatgpt-desktop";
 import { initExtensionUpdates, updateStatus, checkUpdates, configureUpdates, installUpdate } from "./extension-update";
 import { CHATGPT_BUILD } from "../shared/chatgpt-build";
+import { handleVocabularyRequest } from "./vocabulary";
 
 frameSessions.install();
 initVideoSettings();
@@ -57,6 +58,15 @@ try {
 async function handleMessage(request: RuntimeRequest, sender: chrome.runtime.MessageSender): Promise<unknown> {
   if (isFrameRequest(request)) return frameSessions.handle(request, sender);
   switch (request.type) {
+    case "VOCABULARY_LIST":
+    case "VOCABULARY_DELETE":
+    case "VOCABULARY_EXPORT_RECOVERY":
+      if (sender.url?.split(/[?#]/u)[0] !== chrome.runtime.getURL("vocabulary.html")) {
+        throw new Error("請從墨貓翻譯的單字本管理收藏。");
+      }
+      return handleVocabularyRequest(request, sender);
+    case "VOCABULARY_SAVE":
+      return handleVocabularyRequest(request, sender);
     case "GET_EXTENSION_UPDATE":
     case "CHECK_EXTENSION_UPDATE":
     case "INSTALL_EXTENSION_UPDATE":
@@ -149,7 +159,8 @@ async function handleMessage(request: RuntimeRequest, sender: chrome.runtime.Mes
     }
     case "TRANSLATE_BATCH": {
       const settings = await getSettings();
-      return frameSessions.translate(request, sender, signal => translateWithSettings(settings, request, { signal }));
+      const websiteUrl = sender.url?.startsWith("http") ? sender.url : sender.tab?.url;
+      return frameSessions.translate(request, sender, signal => translateWithSettings(settings, request, { signal, websiteUrl }));
     }
     case "LOAD_IMAGE": {
       const settings = await getSettings();

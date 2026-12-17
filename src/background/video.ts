@@ -70,7 +70,7 @@ export async function translateVideo(request: Extract<RuntimeRequest, { type: "T
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(provider?.type === "chatgpt-desktop" ? 180_000 : 15_000)]);
     signal.throwIfAborted();
     return await translateWithSettings(settings, { texts: request.texts, sourceLang: request.sourceLang, targetLang: request.targetLang, providerId: request.providerId },
-      { signal, priority: true, persistentCache: false });
+      { signal, priority: true, persistentCache: false, websiteUrl: sender.url?.startsWith("http") ? sender.url : sender.tab?.url });
   } finally { requests.delete(key); }
 }
 
