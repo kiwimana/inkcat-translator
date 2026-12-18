@@ -13,10 +13,10 @@ const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const inFlight = new Map<string, Promise<TranslateImageResponse>>();
 let active = 0;
 
-export async function translateImageWithSettings(settings: ExtensionSettings, request: TranslateImageRequest): Promise<TranslateImageResponse> {
-  if (!settings.imageTranslationEnabled) throw new Error("请先开启图片翻译。");
+export async function translateImageWithSettings(settings: ExtensionSettings, request: TranslateImageRequest, videoFrame = false): Promise<TranslateImageResponse> {
+  if (!videoFrame && !settings.imageTranslationEnabled) throw new Error("请先开启图片翻译。");
   const modelRevision = await installedRevision();
-  if (!modelRevision) throw new Error("请先点击图片翻译旁的扳手安装 OCR 模型。");
+  if (!modelRevision) throw new Error(videoFrame ? "請先在擴充設定的「圖片翻譯」旁按扳手安裝 OCR 模型。" : "请先点击图片翻译旁的扳手安装 OCR 模型。");
   if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(request.dataUrl)
     || request.dataUrl.length > MAX_IMAGE_BYTES * 4 / 3 + 100
     || !Number.isInteger(request.width) || !Number.isInteger(request.height)
@@ -26,11 +26,12 @@ export async function translateImageWithSettings(settings: ExtensionSettings, re
   }
   const provider = settings.providers.find((entry) => entry.id === settings.activeProviderId && entry.enabled !== false);
   if (!provider) throw new Error("没有可用的翻译服务。");
-  const digest = await sha256(JSON.stringify({ version: 6, modelRevision, provider, target: settings.targetLang, skipSameLanguage: settings.skipSameLanguage !== false,
+  const cache = !videoFrame && settings.cacheEnabled;
+  const digest = await sha256(JSON.stringify({ version: 6, ...(videoFrame ? { videoFrame } : {}), modelRevision, provider, target: settings.targetLang, skipSameLanguage: settings.skipSameLanguage !== false,
     source: settings.sourceLang,
     ...(provider.type === "doubao-web" ? { doubaoProtocolVersion: DOUBAO_PROTOCOL_VERSION, translateService: "1" } : {}), ...request }));
   const key = `${CACHE_PREFIX}image.${digest}`;
-  if (settings.cacheEnabled) {
+  if (cache) {
     const stored = (await chrome.storage.local.get(key))[key];
     if (stored) {
       try {
@@ -61,7 +62,7 @@ export async function translateImageWithSettings(settings: ExtensionSettings, re
       : !recognized.lines.length ? "未能可靠识别图片文字，艺术字、竖排或低对比度图片可能漏识别。"
       : !positioned.length ? "已检测到文字，但置信度不足或仅包含无需翻译的数字、符号。"
       : `已识别 ${positioned.length} 处文字，翻译服务返回的译文与原文相同。`;
-    if (settings.cacheEnabled && regions.length) await chrome.storage.local.set({ [key]: { regions } }).catch(() => undefined);
+    if (cache && regions.length) await chrome.storage.local.set({ [key]: { regions } }).catch(() => undefined);
     return { regions, targetLang: settings.targetLang, cached: false, warning };
   })();
   inFlight.set(key, task);

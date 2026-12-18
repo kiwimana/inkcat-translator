@@ -23,6 +23,7 @@ import { desktopAccountAction } from "./chatgpt-desktop";
 import { initExtensionUpdates, updateStatus, checkUpdates, configureUpdates, installUpdate } from "./extension-update";
 import { CHATGPT_BUILD } from "../shared/chatgpt-build";
 import { handleVocabularyRequest } from "./vocabulary";
+import { captureVideoFrame } from "./video-frame";
 
 frameSessions.install();
 initVideoSettings();
@@ -169,6 +170,12 @@ async function handleMessage(request: RuntimeRequest, sender: chrome.runtime.Mes
     }
     case "TRANSLATE_IMAGE":
       return translateImageWithSettings(await getSettings(), request);
+    case "TRANSLATE_VIDEO_FRAME":
+      if (!CHATGPT_BUILD || sender.id !== chrome.runtime.id || sender.tab?.id === undefined) throw new Error("請從影片播放器翻譯畫面。");
+      return translateImageWithSettings(await getSettings(), request, true);
+    case "CAPTURE_VIDEO_FRAME":
+      if (!CHATGPT_BUILD) throw new Error("此版本不支援影片畫面擷取。");
+      return captureVideoFrame(request.crop, sender);
     case "GET_TRANSLATION_DEBUG":
       return { ...getTranslationDebugSnapshot(),
         ...(sender.tab?.id !== undefined ? { frames: await frameSessions.diagnostics(sender.tab.id) } : {}) };

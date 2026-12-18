@@ -20,6 +20,7 @@ export interface VideoViewActions {
   panel?: (open: boolean) => void;
   download?: (mode: SubtitleExportMode, format: SubtitleExportFormat, complete: boolean) => void;
   cancelDownload?: () => void;
+  translateFrame?: () => void;
 }
 
 const styles = `
@@ -81,6 +82,11 @@ const styles = `
   .settings-content .row { margin-bottom:12px; } .settings-content .row .field { margin:0; }
   .style-preview { display:flex; flex-direction:column; gap:3px; padding:10px; border-radius:10px; text-align:center; background:var(--wp-video-bg,#000c); font:var(--wp-video-weight,600) 13px/1.4 var(--wp-video-family,system-ui,sans-serif); }
   .preview-source { order:var(--wp-source-order,0); color:var(--wp-source-color,#fff); }.preview-translation { order:var(--wp-translation-order,1); color:var(--wp-translation-color,#fff); }
+  .frame-translation { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .frame-translation canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  :host([data-translated-frame]) .captions { visibility:hidden; }
+  :host([data-frame-capture]) :is(.toolbar,.captions,.notice,.frame-status) { visibility:hidden; }
+  .frame-status { display:flex; align-items:center; gap:9px; left:50%; right:auto; top:36px; width:max-content; transform:translateX(-50%); pointer-events:none; }
   .panel input[type="range"] { width:100%; accent-color:#c4adff; }.panel input[type="color"] { width:100%; height:32px; border:1px solid #494949; border-radius:6px; background:#232323; }
   .reset-style,.save-subtitles { border:1px solid #555; border-radius:7px; padding:8px 12px; background:#272727; color:#eee; font:12px system-ui,sans-serif; }
   .save-subtitles { width:100%; margin:8px 0; background:#d2c0ff; color:#21182e; border-color:transparent; }.export-status { color:#c4b1ef; overflow-wrap:anywhere; font-size:12px; }
@@ -100,6 +106,9 @@ const styles = `
   .close svg { width:16px; height:16px; } .close:hover,.back:hover { background:#ffffff15; }
   .service-summary { margin:0 0 12px; color:#aaa; font:11px/1.5 system-ui,sans-serif; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .preparation-progress { margin:8px 0 12px; font:11px/1.5 system-ui,sans-serif; color:#bbb; }
+  .preparation-label { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:6px; font-variant-numeric:tabular-nums; }
+  .preparation-wait { white-space:nowrap; text-align:right; }
+  .preparation-phase { grid-column:1/-1; }
   .preparation-progress progress { width:100%; height:5px; accent-color:#b99cf5; }
   .quick-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(82px,.7fr); gap:10px; padding:10px; margin:0 0 10px; background:#ffffff08; border:1px solid #ffffff0d; border-radius:10px; }
   .quick-controls .field { margin:0; font-size:11px; color:#aaa; gap:5px; } .quick-controls select { background:#242424; border-color:#424242; height:34px; font-size:12px; }
@@ -130,6 +139,10 @@ const styles = `
   .panel { container-type:inline-size; container-name:wupage-menu; }
   @container wupage-menu (max-width:240px) { .quick-controls { grid-template-columns:minmax(0,1fr); } .settings-content .row { flex-direction:column; } }
   ${videoBusyStyles}
+  :host([data-separate-background]) .captions,
+  :host([data-separate-background]) .style-preview { align-items:center; padding:0; background:transparent; gap:7px; }
+  :host([data-separate-background]) .captions > div,
+  :host([data-separate-background]) .style-preview > div { max-width:100%; padding:.13em .48em; border-radius:5px; background:var(--wp-video-bg,#000c); }
 `;
 
 export class VideoView {
@@ -147,6 +160,8 @@ export class VideoView {
   private readonly retry: HTMLButtonElement;
   private noticeTimer?: ReturnType<typeof setTimeout>;
   private panelAnchor?: HTMLElement;
+  private panelPlacementKey?: string;
+  private panelObserver?: ResizeObserver;
   private cleanups: Array<() => void> = [];
   private captionInsets = { left: 5, right: 5 };
   private menuBounds?: VideoBox;
@@ -160,6 +175,8 @@ export class VideoView {
         <button class="toggle" type="button" aria-pressed="false" title="翻译视频字幕"><span class="mark" aria-hidden="true">${uiIconMarkup("microchip")}${videoBusyRing}</span><span class="label">AI 字幕</span></button>
         <button class="settings" type="button" aria-label="字幕设置" title="字幕设置" aria-expanded="false">${uiIconMarkup("settings")}</button>
       </div>
+      <div class="frame-translation" role="img" aria-label="已翻譯的影片畫面" hidden></div>
+      <div class="notice frame-status" role="status" hidden>${videoBusyRing}<span></span></div>
       <div class="captions" role="region" aria-label="双语字幕" hidden><div class="source" dir="auto"><span></span></div><div class="translation" dir="auto"><span></span></div></div>
       <section class="panel" popover="manual" role="dialog" aria-label="CC 字幕設定" hidden>
         <header><button class="back" type="button" aria-label="返回字幕選單" hidden>${uiIconMarkup("arrow-right")}</button><h2>${uiIconMarkup("microchip")}<span class="panel-title">AI 字幕</span></h2><button class="close" type="button" aria-label="关闭字幕设置">${uiIconMarkup("cross")}</button></header>
@@ -167,11 +184,12 @@ export class VideoView {
           <p class="service-summary"></p>
           <div class="quick-controls"><label class="field">翻譯語言<select class="quick-target" aria-label="快速設定字幕翻譯語言"></select></label><label class="field">字幕大小<select class="quick-font" aria-label="快速設定字幕大小"></select></label></div>
           <label class="field">翻譯與播放方式<select class="preload" aria-label="字幕預先翻譯模式"><option value="half">先準備半部，後段持續翻譯</option><option value="full">整部翻完再播放</option><option value="stream">邊翻邊播，不暫停影片</option><option value="deferred">先播放，整部翻好後再套用字幕</option></select></label>
-          <div class="preparation-progress" hidden><span class="preparation-label"></span><progress aria-label="整部字幕預譯進度" hidden></progress><button class="continue-subtitles" type="button" hidden>繼續翻譯（保留已完成字幕）</button></div>
+          <div class="preparation-progress" hidden><div class="preparation-label"><span class="preparation-count"></span><span class="preparation-wait"></span><span class="preparation-phase"></span></div><progress aria-label="整部字幕預譯進度" hidden></progress><button class="continue-subtitles" type="button" hidden>繼續翻譯（保留已完成字幕）</button></div>
           <button class="menu-row session" type="button" aria-pressed="false">${uiIconMarkup("lightning")}${videoBusyRing}<span class="row-label session-label">僅本次開啟字幕翻譯</span></button>
           <label class="menu-row">${uiIconMarkup("microchip")}<span class="row-label">此網站自動翻譯</span><input class="automatic" type="checkbox" aria-label="記住此網站並自動翻譯字幕"></label>
           <p class="scope-hint">記住此網站，下次開啟影片也會翻譯。</p>
           <div class="menu-divider" role="separator"></div>
+          ${actions.translateFrame ? `<button class="menu-row translate-frame" type="button">${uiIconMarkup("display")}<span class="row-label">翻譯畫面文字（OCR）</span></button>` : ""}
           <button class="menu-row open-download" type="button">${uiIconMarkup("document")}<span class="row-label">下載字幕</span>${uiIconMarkup("arrow-right")}</button>
           <button class="menu-row open-settings" type="button">${uiIconMarkup("settings")}<span class="row-label">字幕設定</span>${uiIconMarkup("arrow-right")}</button>
         </div>
@@ -181,6 +199,7 @@ export class VideoView {
         <div class="row"><label class="field">原文字體大小<select class="source-font" aria-label="原文字體大小"><option value="0">與譯文相同</option></select></label><label class="field">字幕排列<select class="subtitle-order"><option value="original-first">原文在上</option><option value="translation-first">譯文在上</option></select></label></div>
         <label class="check"><input class="original" type="checkbox" checked>显示原文</label>
         <label class="field">字幕背景<select class="background" aria-label="字幕背景"><option value="soft">圓角黑色底板</option><option value="solid">不透明黑底</option><option value="none">透明</option></select></label>
+        <label class="field">雙語底框<select class="background-layout"><option value="shared">共用一個底框</option><option value="separate">原文、譯文分開</option></select></label>
         <label class="field">背景不透明度 <output class="opacity-value">88%</output><input class="background-opacity" type="range" min="0" max="100" value="88"></label>
         <label class="field">字幕距底部 <output class="bottom-value">8%</output><input class="bottom-offset" type="range" min="0" max="40" value="8"></label>
         <p class="help">字幕會自動預留播放器控制列與 Shorts 資訊區的空間。</p>
@@ -214,7 +233,7 @@ export class VideoView {
       </section><div class="notice" role="status" hidden></div>`;
     const query = <T extends Element>(selector: string) => this.root.querySelector<T>(selector)!;
     this.panel = query(".panel"); this.toggle = query(".toggle"); this.label = query(".label"); this.caption = query(".captions");
-    this.source = query(".source span"); this.translation = query(".translation span"); this.status = query(".status"); this.notice = query(".notice"); this.retry = query(".retry");
+    this.source = query(".source span"); this.translation = query(".translation span"); this.status = query(".status"); this.notice = query(".notice:not(.frame-status)"); this.retry = query(".retry");
     const target = query<HTMLSelectElement>(".target");
     for (const size of SUBTITLE_FONT_SIZES) { query<HTMLSelectElement>(".font").add(new Option(`${size} px`, String(size))); query<HTMLSelectElement>(".quick-font").add(new Option(`${size} px`, String(size))); query<HTMLSelectElement>(".source-font").add(new Option(`${size} px`, String(size))); }
     target.replaceChildren(...TARGET_LANGUAGES.map(language => new Option(language.label, language.code)));
@@ -227,6 +246,7 @@ export class VideoView {
     this.on(query(".session"), "click", () => { actions.toggle(); this.dismissPanel(); });
     this.on(query(".open-settings"), "click", () => this.showPage("settings"));
     this.on(query(".open-download"), "click", () => this.showPage("download"));
+    if (actions.translateFrame) this.on(query(".translate-frame"), "click", () => { this.dismissPanel(); actions.translateFrame?.(); });
     this.on(query(".back"), "click", () => this.showPage("menu"));
     const downloadMode = query<HTMLSelectElement>(".download-mode");
     const downloadScope = query<HTMLSelectElement>(".download-scope");
@@ -255,12 +275,14 @@ export class VideoView {
       });
       this.on(input, "change", () => actions.preferences({ [key]: Number(input.value) }));
     }
-    this.on(query(".reset-style"), "click", () => actions.preferences({ fontSize: 26, sourceFontSize: undefined, showOriginal: true, subtitleOrder: "original-first", fontFamily: "system", fontWeight: "bold", sourceColor: "#ffffff", translationColor: "#ffffff", background: "soft", backgroundOpacity: 88, bottomOffset: 8 }));
+    this.on(query(".reset-style"), "click", () => actions.preferences({ fontSize: 26, sourceFontSize: undefined, showOriginal: true, subtitleOrder: "original-first", fontFamily: "system", fontWeight: "bold", sourceColor: "#ffffff", translationColor: "#ffffff", background: "soft", backgroundLayout: "shared", backgroundOpacity: 88, bottomOffset: 8 }));
     const original = query<HTMLInputElement>(".original"); this.on(original, "change", () => actions.preferences({ showOriginal: original.checked }));
     for (const [selector, key] of [[".prefer-human", "preferHumanSubtitles"], [".optimize-sentences", "optimizeSentences"], [".dialogue-only", "dialogueOnly"]] as const) {
       const input = query<HTMLInputElement>(selector); this.on(input, "change", () => actions.preferences({ [key]: input.checked }));
     }
     const background = query<HTMLSelectElement>(".background"); this.on(background, "change", () => actions.preferences({ background: background.value as VideoTranslationSettings["background"] }));
+    const backgroundLayout = query<HTMLSelectElement>(".background-layout");
+    this.on(backgroundLayout, "change", () => actions.preferences({ backgroundLayout: backgroundLayout.value === "separate" ? "separate" : "shared" }));
     const automatic = query<HTMLInputElement>(".automatic"); this.on(automatic, "change", () => actions.preferences({ ...(automatic.checked ? { enabled: true } : {}), ...(CHATGPT_BUILD ? { accountAutoSites: automatic.checked ? [label] : [] } : { enabledSites: automatic.checked ? [label] : [] }) }));
     const file = query<HTMLInputElement>(".file"); this.on(query(".import"), "click", () => file.click());
     this.on(file, "change", () => { if (file.files?.[0]) actions.import(file.files[0]); file.value = ""; });
@@ -291,14 +313,22 @@ export class VideoView {
     this.host.toggleAttribute("data-context-settings", open && this.panelAnchor !== this.toggle);
     if (open === !this.panel.hidden) { if (open) this.positionPanel(); return; }
     if (open) {
+      this.host.setAttribute("data-panel", "");
       this.panel.hidden = false;
       try { this.panel.showPopover?.(); } catch { /* Fallback works in older embedded viewers. */ }
       this.positionPanel();
+      if (!this.panelOpen) return;
+      if (typeof ResizeObserver !== "undefined") {
+        this.panelObserver ??= new ResizeObserver(() => this.measurePanel());
+        this.panelObserver.observe(this.panel);
+      }
       if (anchor) this.panel.querySelector<HTMLButtonElement>(".session")?.focus({ preventScroll: true });
     } else {
       try { this.panel.hidePopover?.(); } catch { /* The panel may be outside the top layer after navigation. */ }
       this.panel.hidden = true;
       this.panelAnchor = undefined;
+      this.panelPlacementKey = undefined;
+      this.panelObserver?.disconnect();
       this.menuBounds = undefined; this.positionCaptions();
     }
     this.host.toggleAttribute("data-panel", open);
@@ -334,19 +364,33 @@ export class VideoView {
   }
 
   positionPanel(): void {
+    if (!this.panelOpen) return;
     const anchor = this.panelAnchor?.isConnected ? this.panelAnchor : this.toggle;
-    const button = anchor.getBoundingClientRect();
     const player = this.host.getBoundingClientRect(), shorts = this.host.hasAttribute("data-shorts");
     const visual = window.visualViewport, viewport = new DOMRect(visual?.offsetLeft ?? 0, visual?.offsetTop ?? 0, visual?.width ?? innerWidth, visual?.height ?? innerHeight);
+    const fallback = anchor === this.toggle, fullscreen = !!document.fullscreenElement;
+    // Progress text and YouTube's auto-hiding controls change independently of the player.
+    // Keep the open menu's origin until the player, viewport or menu page changes.
+    const key = [this.panel.dataset.page, shorts, fullscreen, fallback,
+      player.left, player.top, player.width, player.height, viewport.left, viewport.top, viewport.width, viewport.height].join(":");
+    if (key === this.panelPlacementKey) return;
+    const button = anchor.getBoundingClientRect();
     if (button.width > 0 && (button.bottom < viewport.top || button.top > viewport.bottom || button.right < viewport.left || button.left > viewport.right)) { this.setPanel(false); return; }
     const desiredWidth = this.panel.dataset.page === "menu" ? 288 : 352;
     this.panel.style.width = `${Math.min(desiredWidth, Math.max(0, viewport.width - 24))}px`;
-    const placement = subtitleMenuPlacement({ player, anchor: button, viewport, shorts, fullscreen: !!document.fullscreenElement, fallback: anchor === this.toggle,
+    const placement = subtitleMenuPlacement({ player, anchor: button, viewport, shorts, fullscreen, fallback,
       width: desiredWidth, contentHeight: this.panel.scrollHeight ? this.panel.scrollHeight + 2 : 430, caption: this.caption.hidden ? undefined : this.caption.getBoundingClientRect(), avoid: this.nativeAvoid });
-    this.panel.style.width = `${placement.width}px`; this.panel.style.maxHeight = `${placement.maxHeight}px`;
+    this.panel.style.width = `${placement.width}px`;
+    this.panel.style.maxHeight = `${Math.max(0, Math.min(placement.maxHeight, viewport.bottom - placement.top - 12))}px`;
     this.panel.dataset.side = placement.side;
     this.panel.style.setProperty("--wp-panel-left", `${placement.left}px`); this.panel.style.setProperty("--wp-panel-top", `${placement.top}px`);
-    this.menuBounds = { ...placement, right: placement.left + placement.width, bottom: placement.top + placement.height };
+    this.panelPlacementKey = key;
+    this.measurePanel();
+  }
+
+  private measurePanel(): void {
+    if (!this.panelOpen) return;
+    this.menuBounds = this.panel.getBoundingClientRect();
     this.positionCaptions();
   }
 
@@ -409,6 +453,8 @@ export class VideoView {
     this.root.querySelector<HTMLSelectElement>(".font")!.value = String(preferences.fontSize);
     this.root.querySelector<HTMLSelectElement>(".quick-font")!.value = String(preferences.fontSize);
     this.root.querySelector<HTMLSelectElement>(".background")!.value = preferences.background;
+    this.root.querySelector<HTMLSelectElement>(".background-layout")!.value = preferences.backgroundLayout ?? "shared";
+    this.host.toggleAttribute("data-separate-background", preferences.backgroundLayout === "separate");
     this.root.querySelector<HTMLInputElement>(".original")!.checked = preferences.showOriginal;
     this.root.querySelector<HTMLInputElement>(".prefer-human")!.checked = preferences.preferHumanSubtitles !== false;
     this.root.querySelector<HTMLInputElement>(".optimize-sentences")!.checked = preferences.optimizeSentences !== false;
@@ -441,14 +487,14 @@ export class VideoView {
       if (progress.value !== value.completed) progress.value = value.completed;
     }
     const waiting = value?.stage === "working" && value.pendingSince !== undefined
-      ? ` · 等待 AI 回覆（${Math.max(0, Math.floor((Date.now() - value.pendingSince) / 1000))} 秒）` : "";
-    const status = value?.stage === "error" ? " · 翻譯已中斷，請點繼續翻譯"
-      : value?.stage === "retrying" ? ` · AI 逾時，第 ${value.retryAttempt} / 2 次自動續譯`
-      : value?.completed === value?.total ? " · 全部完成"
-      : value?.mode === "deferred" ? " · 完成後套用字幕" : value?.ready ? " · 後段背景翻譯中" : value?.mode === "full" ? " · 準備整部字幕" : " · 準備前半部字幕";
-    this.setText(area.querySelector(".preparation-label")!, value
-      ? `已預譯 ${value.completed} / ${value.total} 段${status}${waiting}`
-      : live ? "此來源只有即時字幕，無法預先翻譯後段。" : "");
+      ? `等候回覆 ${Math.max(0, Math.floor((Date.now() - value.pendingSince) / 1000))} 秒` : "";
+    const status = value?.stage === "error" ? "翻譯已中斷，請點繼續翻譯"
+      : value?.stage === "retrying" ? `AI 逾時，第 ${value.retryAttempt} / 2 次自動續譯`
+      : value?.completed === value?.total ? "全部完成"
+      : value?.mode === "deferred" ? "完成後套用字幕" : value?.ready ? "後段背景翻譯中" : value?.mode === "full" ? "準備整部字幕" : "準備前半部字幕";
+    this.setText(area.querySelector(".preparation-count")!, value ? `已預譯 ${value.completed} / ${value.total} 段` : "");
+    this.setText(area.querySelector(".preparation-wait")!, waiting);
+    this.setText(area.querySelector(".preparation-phase")!, value ? status : live ? "此來源只有即時字幕，無法預先翻譯後段。" : "");
   }
 
   tracks(tracks: Array<{ id: string; label: string }>, selected = "auto"): void {
@@ -463,6 +509,20 @@ export class VideoView {
     this.setText(this.translation, translation);
     this.caption.hidden = !translation;
     if (changed && this.panelOpen) this.positionCaptions();
+  }
+
+  showTranslatedFrame(frame?: HTMLCanvasElement): void {
+    const layer = this.root.querySelector<HTMLElement>(".frame-translation")!;
+    layer.replaceChildren(...(frame ? [frame] : []));
+    layer.hidden = !frame;
+    this.host.toggleAttribute("data-translated-frame", !!frame);
+  }
+
+  frameStatus(message: string, busy = false): void {
+    const status = this.root.querySelector<HTMLElement>(".frame-status")!;
+    status.hidden = !message;
+    status.setAttribute("aria-busy", String(busy));
+    this.setText(status.querySelector("span:last-child")!, message);
   }
 
   tell(message: string): void {

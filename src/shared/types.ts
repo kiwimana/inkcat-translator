@@ -357,6 +357,8 @@ export type RuntimeRequest =
   | { type: "LOAD_IMAGE"; url: string }
   | { type: "TRANSLATE_CONTEXT_IMAGE"; srcUrl: string }
   | ({ type: "TRANSLATE_IMAGE" } & TranslateImageRequest)
+  | ({ type: "TRANSLATE_VIDEO_FRAME" } & TranslateImageRequest)
+  | { type: "CAPTURE_VIDEO_FRAME"; crop: { x: number; y: number; width: number; height: number } }
   | ({ type: "TRANSLATE_BATCH" } & TranslateBatchRequest)
   | { type: "GET_SETTINGS" }
   | { type: "OPEN_OPTIONS_PAGE" }

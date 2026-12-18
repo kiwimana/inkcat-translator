@@ -39,8 +39,18 @@ try{
  assert.equal(await firefox.execute(`return document.querySelector('[data-wupage-video]').shadowRoot.querySelector('progress').value`),48);
  check('half mode holds real playback until the initial half is ready, then resumes while batch three is still pending');
  await firefox.execute(`const root=document.querySelector('[data-wupage-video]').shadowRoot;root.querySelector('.toggle').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));`);
+ const menuPosition=()=>firefox.execute(`const root=document.querySelector('[data-wupage-video]').shadowRoot,
+  panel=root.querySelector('.panel'), session=root.querySelector('.session');
+  return { left:panel.getBoundingClientRect().left, top:panel.getBoundingClientRect().top,
+    sessionTop:session.getBoundingClientRect().top, wait:root.querySelector('.preparation-wait').textContent };`);
+ const waiting=await waitFor(menuPosition,menu=>menu.wait.startsWith('等候回覆'));
+ await firefox.execute(`const root=document.querySelector('[data-wupage-video]').shadowRoot;
+  root.querySelector('.toolbar').style.top='52px'; window.dispatchEvent(new Event('scroll'));`);
  const screenshot=await firefox.command('WebDriver:TakeScreenshot',{full:false});await fs.writeFile(path.join(output,'half-prepared.png'),Buffer.from(screenshot.value,'base64'));
  complete();await waitFor(()=>pending.length);complete();await waitFor(()=>firefox.execute(`return document.querySelector('[data-wupage-video]').shadowRoot.querySelector('progress').value===80`));
+ const completed=await menuPosition();
+ assert.deepEqual(completed,{...waiting,wait:''});
+ check('the open menu and its buttons stay in place as the toolbar moves and the waiting timer clears');
  assert.equal(await firefox.execute(`return window.wrappedJSObject.pauseEvents`),1);assert.equal(requests,4);
  check('all 80 captions finish without further playback events or repeated pauses');
  await toggle();await api(`const s=(await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data;s.videoTranslation.preloadMode='full';await chrome.runtime.sendMessage({type:'SAVE_SETTINGS',settings:s});`);await select();await toggle();

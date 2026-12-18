@@ -15,6 +15,7 @@ export interface VideoTranslationSettings {
   showOriginal: boolean;
   fontSize: SubtitleFontSize;
   background: "soft" | "none" | "solid";
+  backgroundLayout?: "shared" | "separate";
   preferredSource: string;
   enabledSites: string[];
   /** Account builds require a fresh per-site opt-in; legacy rules stay manual. */
@@ -44,6 +45,7 @@ export function normalizeVideoTranslation(value: unknown): VideoTranslationSetti
     showOriginal: data.showOriginal !== false,
     fontSize: SUBTITLE_FONT_SIZES.includes(data.fontSize as SubtitleFontSize) ? data.fontSize as SubtitleFontSize : 22,
     background: data.background === "none" || data.background === "solid" ? data.background : "soft",
+    ...(data.backgroundLayout === "separate" || data.backgroundLayout === "shared" ? { backgroundLayout: data.backgroundLayout } : {}),
     preferredSource: typeof data.preferredSource === "string" && /^[\w-]{1,32}$/u.test(data.preferredSource) ? data.preferredSource : "auto",
     enabledSites: sites(data.enabledSites),
     ...(Array.isArray(data.accountAutoSites) ? { accountAutoSites: sites(data.accountAutoSites) } : {}),

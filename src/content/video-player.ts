@@ -16,6 +16,7 @@ import { YouTubeAiControl } from "./youtube-ai-control";
 import { completeSubtitleExport, SubtitleArchive, serializeSubtitles, subtitleExportCue, type SubtitleExportMode, type SubtitleExportFormat } from "../video/subtitle-export";
 import { dialogueText, humanSubtitlePairs, humanTargetTrack, HumanSubtitlePlayback, originalSubtitleTrack, prepareSubtitleCues } from "../video/subtitle-policies";
 import { subtitleInsets } from "./video-layout";
+import { VideoFrameTranslation } from "./video-frame-translation";
 
 export class PlayerSubtitleController {
   readonly view: VideoView;
@@ -75,6 +76,7 @@ export class PlayerSubtitleController {
   private originalCues?: () => SubtitleCue[];
   private loadedAutomaticTrack = false;
   private downloadController?: AbortController;
+  private readonly frameTranslation?: VideoFrameTranslation;
 
   private get slowAi(): boolean {
     return this.settings?.providers.find(provider => provider.id === this.settings?.activeProviderId)?.type === "chatgpt-desktop";
@@ -93,8 +95,15 @@ export class PlayerSubtitleController {
       offset: value => { this.offset = value; this.live?.reset(); this.tick(); },
       panel: open => { this.youtubeControl?.setSettingsOpen(open); if (open) this.position(true); },
       download: (mode, format, complete) => { void this.downloadSubtitles(mode, format, complete); },
-      cancelDownload: () => this.cancelDownload("已取消字幕下載。")
+      cancelDownload: () => this.cancelDownload("已取消字幕下載。"),
+      ...(CHATGPT_BUILD ? { translateFrame: () => { void this.frameTranslation?.translate(); } } : {})
     }, this.site);
+    if (CHATGPT_BUILD) {
+      this.frameTranslation = new VideoFrameTranslation(video, this.view);
+      for (const event of ["play", "seeking", "emptied", "loadedmetadata", "enterpictureinpicture"]) {
+        this.on(video, event, () => this.frameTranslation?.clear());
+      }
+    }
     if (getComputedStyle(container).position === "static") {
       this.originalPosition = { value: container.style.getPropertyValue("position"), priority: container.style.getPropertyPriority("position") };
       container.style.setProperty("position", "relative");
@@ -772,6 +781,7 @@ export class PlayerSubtitleController {
 
   dispose(preserveTranslation = false): void {
     if (this.disposed) return;
+    this.frameTranslation?.clear();
     const resume = preserveTranslation && this.enabled;
     this.stop(); this.disposed = true; clearTimeout(this.controlsTimer);
     if (this.uiLayoutFrame !== undefined) cancelAnimationFrame(this.uiLayoutFrame);
