@@ -84,7 +84,10 @@ export class VideoFrameTranslation {
       this.tell("已翻譯畫面文字，按播放即可關閉。");
     } catch (error) {
       if (stillCurrent()) this.tell(error instanceof Error ? error.message : "無法翻譯影片畫面。");
-    } finally { this.pending = false; }
+    } finally {
+      if (revision === this.revision && !stillCurrent()) this.clear();
+      this.pending = false;
+    }
   }
 
   private captureVisibleVideo(): Promise<string> {

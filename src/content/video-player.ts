@@ -96,7 +96,10 @@ export class PlayerSubtitleController {
       panel: open => { this.youtubeControl?.setSettingsOpen(open); if (open) this.position(true); },
       download: (mode, format, complete) => { void this.downloadSubtitles(mode, format, complete); },
       cancelDownload: () => this.cancelDownload("已取消字幕下載。"),
-      ...(CHATGPT_BUILD ? { translateFrame: () => { void this.frameTranslation?.translate(); } } : {})
+      ...(CHATGPT_BUILD ? {
+        translateFrame: () => this.translateVideoFrame(),
+        frameBusy: busy => this.youtubeControl?.setFrameBusy(busy)
+      } : {})
     }, this.site);
     if (CHATGPT_BUILD) {
       this.frameTranslation = new VideoFrameTranslation(video, this.view);
@@ -114,7 +117,8 @@ export class PlayerSubtitleController {
     container.append(this.nativeStyle, this.view.host);
     if (CHATGPT_BUILD && platform?.id === "youtube") {
       this.youtubeControl = new YouTubeAiControl(container, attached => this.view.host.toggleAttribute("data-native-controls", attached),
-        toggle => { this.showControls(); this.populateTracks(); this.view.setPanel(toggle ? !this.view.panelOpen : true, this.youtubeControl?.button); });
+        toggle => { this.showControls(); this.populateTracks(); this.view.setPanel(toggle ? !this.view.panelOpen : true, this.youtubeControl?.button); },
+        () => this.translateVideoFrame());
     }
     this.on(container, "pointermove", () => { this.showControls(); if (this.platform?.id === "youtube" && Date.now() - this.uiLayoutAt > 1000) this.position(true); });
     this.on(container, "pointerenter", () => this.showControls());
@@ -167,6 +171,12 @@ export class PlayerSubtitleController {
   private showControls(): void {
     clearTimeout(this.controlsTimer); this.view.setControls(true);
     this.controlsTimer = setTimeout(() => { if (!this.view.panelOpen) this.view.setControls(false); }, 2600);
+  }
+
+  private translateVideoFrame(): void {
+    this.view.setPanel(false);
+    this.showControls();
+    void this.frameTranslation?.translate();
   }
 
   private refreshYouTubeControl(): void {

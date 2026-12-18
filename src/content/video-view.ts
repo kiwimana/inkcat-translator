@@ -21,13 +21,14 @@ export interface VideoViewActions {
   download?: (mode: SubtitleExportMode, format: SubtitleExportFormat, complete: boolean) => void;
   cancelDownload?: () => void;
   translateFrame?: () => void;
+  frameBusy?: (busy: boolean) => void;
 }
 
 const styles = `
   :host { all: initial !important; position: absolute !important; top: var(--wp-layer-top,0px) !important; left: var(--wp-layer-left,0px) !important; width: var(--wp-layer-width,100%) !important; height: var(--wp-layer-height,100%) !important; z-index: 2147483600 !important; pointer-events: none !important; container-type: size !important; color-scheme: dark !important; direction: ltr; } :host([hidden]) { display: none !important; }
   * { box-sizing: border-box; } [hidden] { display: none !important; }
   .toolbar { position: absolute; right: 14px; top: 14px; display: flex; gap: 1px; align-items: center; color: #fff; background: #1c1928eb; border: 1px solid #ffffff29; border-radius: 9px; box-shadow: 0 3px 12px #0003; opacity: 0; transform: translateY(-3px); transition: opacity .16s,transform .16s; pointer-events: none; }
-  :host([data-controls]) .toolbar, .toolbar:hover, .toolbar:focus-within, :host([data-panel]) .toolbar, :host([data-error]) .toolbar, :host([data-waiting]) .toolbar { opacity: 1; transform: none; pointer-events: auto; }
+  :host([data-controls]) .toolbar, .toolbar:hover, .toolbar:focus-within, .toolbar:has(.frame-ocr-button[aria-busy="true"]), :host([data-panel]) .toolbar, :host([data-error]) .toolbar, :host([data-waiting]) .toolbar { opacity: 1; transform: none; pointer-events: auto; }
   :host([data-native-controls]:not([data-panel]):not([data-error]):not([data-waiting])) .toolbar { display: none; }
   :host([data-native-controls][data-context-settings]) .toolbar { display: none; }
   /* Shorts reserves its top row for CC, menu and fullscreen controls. */
@@ -94,6 +95,10 @@ const styles = `
   :host([data-menu-control]) .toolbar { gap:0; border-radius:20px; background:#171717db; border-color:#ffffff30; backdrop-filter:blur(12px); }
   :host([data-menu-control]) .toolbar .settings { display:none; }
   :host([data-menu-control]) .toolbar .toggle { min-height:38px; padding:7px 12px; border-radius:20px; gap:7px; font-size:12px; }
+  .toolbar .frame-ocr-button { display:grid; place-items:center; min-height:38px; min-width:38px; padding:0; border-left:1px solid #ffffff20; border-radius:0 20px 20px 0; }
+  .frame-ocr-symbol { display:grid; place-items:center; width:17px; height:17px; }
+  .frame-ocr-symbol > * { grid-area:1 / 1; width:17px; height:17px; }
+  .frame-ocr-button[aria-busy="true"] .frame-ocr-symbol > svg { visibility:hidden; }
   :host([data-menu-control]) .mark { border:0; width:18px; height:18px; background:none; color:inherit; }
   :host([data-menu-control]) .mark svg { width:18px; height:18px; }
   :host([data-menu-control][data-enabled]) .toolbar { color:#decfff; border-color:#c4adff77; }
@@ -173,6 +178,7 @@ export class VideoView {
     this.root.innerHTML = `<style>${styles}</style>
       <div class="toolbar" role="group" aria-label="视频字幕翻译">
         <button class="toggle" type="button" aria-pressed="false" title="翻译视频字幕"><span class="mark" aria-hidden="true">${uiIconMarkup("microchip")}${videoBusyRing}</span><span class="label">AI 字幕</span></button>
+        ${actions.translateFrame ? `<button class="frame-ocr-button" type="button" aria-label="翻譯畫面文字（OCR）" title="翻譯畫面文字（OCR）"><span class="frame-ocr-symbol" aria-hidden="true">${uiIconMarkup("display")}${videoBusyRing}</span></button>` : ""}
         <button class="settings" type="button" aria-label="字幕设置" title="字幕设置" aria-expanded="false">${uiIconMarkup("settings")}</button>
       </div>
       <div class="frame-translation" role="img" aria-label="已翻譯的影片畫面" hidden></div>
@@ -189,7 +195,6 @@ export class VideoView {
           <label class="menu-row">${uiIconMarkup("microchip")}<span class="row-label">此網站自動翻譯</span><input class="automatic" type="checkbox" aria-label="記住此網站並自動翻譯字幕"></label>
           <p class="scope-hint">記住此網站，下次開啟影片也會翻譯。</p>
           <div class="menu-divider" role="separator"></div>
-          ${actions.translateFrame ? `<button class="menu-row translate-frame" type="button">${uiIconMarkup("display")}<span class="row-label">翻譯畫面文字（OCR）</span></button>` : ""}
           <button class="menu-row open-download" type="button">${uiIconMarkup("document")}<span class="row-label">下載字幕</span>${uiIconMarkup("arrow-right")}</button>
           <button class="menu-row open-settings" type="button">${uiIconMarkup("settings")}<span class="row-label">字幕設定</span>${uiIconMarkup("arrow-right")}</button>
         </div>
@@ -246,7 +251,9 @@ export class VideoView {
     this.on(query(".session"), "click", () => { actions.toggle(); this.dismissPanel(); });
     this.on(query(".open-settings"), "click", () => this.showPage("settings"));
     this.on(query(".open-download"), "click", () => this.showPage("download"));
-    if (actions.translateFrame) this.on(query(".translate-frame"), "click", () => { this.dismissPanel(); actions.translateFrame?.(); });
+    if (actions.translateFrame) this.on(query(".frame-ocr-button"), "click", event => {
+      if (event.isTrusted) actions.translateFrame?.();
+    });
     this.on(query(".back"), "click", () => this.showPage("menu"));
     const downloadMode = query<HTMLSelectElement>(".download-mode");
     const downloadScope = query<HTMLSelectElement>(".download-scope");
@@ -521,7 +528,11 @@ export class VideoView {
   frameStatus(message: string, busy = false): void {
     const status = this.root.querySelector<HTMLElement>(".frame-status")!;
     status.hidden = !message;
-    status.setAttribute("aria-busy", String(busy));
+    if (status.getAttribute("aria-busy") !== String(busy)) {
+      status.setAttribute("aria-busy", String(busy));
+      this.root.querySelector(".frame-ocr-button")?.setAttribute("aria-busy", String(busy));
+      this.actions.frameBusy?.(busy);
+    }
     this.setText(status.querySelector("span:last-child")!, message);
   }
 

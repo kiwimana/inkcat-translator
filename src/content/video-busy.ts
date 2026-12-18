@@ -9,11 +9,11 @@ export const videoBusyStyles = `
     border:2px solid currentColor !important; border-right-color:transparent !important;
     border-radius:50% !important; pointer-events:none !important;
   }
-  :is(.wupage-ai-cc-button,.toggle,.session,.frame-status)[aria-busy="true"] .wupage-video-busy-ring {
+  :is(.wupage-ai-cc-button,.toggle,.session,.frame-status,.frame-ocr-button)[aria-busy="true"] .wupage-video-busy-ring {
     display:block !important; animation:wupage-video-busy-spin 850ms linear infinite !important;
   }
   @keyframes wupage-video-busy-spin { to { transform:rotate(360deg); } }
   @media(prefers-reduced-motion:reduce) {
-    :is(.wupage-ai-cc-button,.toggle,.session)[aria-busy="true"] .wupage-video-busy-ring { animation-duration:1.5s !important; }
+    :is(.wupage-ai-cc-button,.toggle,.session,.frame-status,.frame-ocr-button)[aria-busy="true"] .wupage-video-busy-ring { animation-duration:1.5s !important; }
   }
 `;

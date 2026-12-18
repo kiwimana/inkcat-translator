@@ -19,6 +19,7 @@ type SettingsListener=(changes:Record<string,chrome.storage.StorageChange>,area:
 const changed=new Set<SettingsListener>();
 const flush=async()=>{for(let i=0;i<50;i++)await Promise.resolve();};
 const button=()=>document.querySelector<HTMLButtonElement>('.ytp-right-controls .wupage-ai-cc-button')!;
+const frameButton=()=>document.querySelector<HTMLButtonElement>('.ytp-right-controls .wupage-video-ocr-button')!;
 const sessionClick=()=>{button().click();document.querySelector('[data-wupage-video]')!.shadowRoot!.querySelector<HTMLButtonElement>('.session')!.click();};
 beforeEach(async()=>{
   vi.useFakeTimers();settings={...structuredClone(DEFAULT_SETTINGS),targetLang:'ja'};
@@ -42,11 +43,19 @@ beforeEach(async()=>{
 afterEach(()=>{
   player.dispose();window.dispatchEvent(new Event('pagehide'));changed.clear();vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals();vi.mocked(sendRuntimeRequest).mockReset();document.body.replaceChildren();
 });
-it('shows one idle button before the gear and starts no translation on discovery',()=>{
+it('places the separate OCR button between AI subtitles and Settings without translating on discovery',()=>{
   expect(document.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(1);
-  expect(button().nextElementSibling?.className).toBe('ytp-settings-button');
+  expect(document.querySelectorAll('.wupage-video-ocr-button')).toHaveLength(1);
+  expect(button().nextElementSibling).toBe(frameButton());
+  expect(frameButton().nextElementSibling?.className).toBe('ytp-settings-button');
   expect(button().getAttribute('aria-pressed')).toBe('false');
-  expect(vi.mocked(sendRuntimeRequest).mock.calls.some(([r])=>r.type==='TRANSLATE_VIDEO_SUBTITLES')).toBe(false);
+  frameButton().click();
+  expect(vi.mocked(sendRuntimeRequest).mock.calls.some(([r])=>r.type==='TRANSLATE_VIDEO_SUBTITLES'||r.type==='TRANSLATE_VIDEO_FRAME')).toBe(false);
+  player.view.frameStatus('正在辨識',true);
+  expect(frameButton().getAttribute('aria-busy')).toBe('true');
+  expect(button().getAttribute('aria-busy')).toBe('false');
+  player.view.frameStatus('');
+  expect(frameButton().getAttribute('aria-busy')).toBe('false');
 });
 it.each(['microsoft-web-translate','google-web-translate','chatgpt-desktop','gemini-desktop','claude-desktop'])('uses the selected %s service for subtitles without substituting another provider',async id=>{
   settings.activeProviderId=id;sessionClick();await flush();
@@ -101,9 +110,12 @@ it('the fallback AI control opens the same menu and supports right-click without
 it('Shorts keeps its own entry even if YouTube leaves a hidden long-video controls bar attached',async()=>{
   vi.stubGlobal('location',new URL('https://www.youtube.com/shorts/fixture'));player.position();await flush();
   expect(document.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(0);expect(player.view.host.hasAttribute('data-native-controls')).toBe(false);
+  expect(document.querySelectorAll('.wupage-video-ocr-button')).toHaveLength(0);
+  expect(player.view.root.querySelector('.toggle')?.nextElementSibling).toBe(player.view.root.querySelector('.frame-ocr-button'));
   const fallback=player.view.root.querySelector<HTMLButtonElement>('.toggle')!;fallback.click();expect(player.view.panelOpen).toBe(true);expect(player.enabled).toBe(false);
   vi.stubGlobal('location',new URL('https://www.youtube.com/watch?v=fixture'));player.position();await flush();
   expect(document.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(1);expect(player.view.host.hasAttribute('data-native-controls')).toBe(true);
+  expect(button().nextElementSibling).toBe(frameButton());
 });
 it('quick menu settings save without translating and stay synchronized with the detailed page',async()=>{
   button().click();
@@ -326,14 +338,17 @@ it('reattaches once when YouTube replaces the controls and removes itself on dis
   const controls=document.querySelector('.ytp-right-controls')!;const replacement=controls.cloneNode(false) as Element;
   replacement.innerHTML='<button class="ytp-subtitles-button">CC</button><button class="ytp-settings-button">Settings</button>';controls.replaceWith(replacement);await flush();
   expect(replacement.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(1);
-  expect(button().nextElementSibling?.className).toBe('ytp-settings-button');
-  player.dispose();replacement.append(document.createElement('span'));await flush();expect(document.querySelector('.wupage-ai-cc-button')).toBeNull();
+  expect(button().nextElementSibling).toBe(frameButton());
+  expect(frameButton().nextElementSibling?.className).toBe('ytp-settings-button');
+  player.dispose();replacement.append(document.createElement('span'));await flush();expect(document.querySelector('.wupage-ai-cc-button,.wupage-video-ocr-button')).toBeNull();
 });
 it('removes a cloned AI button when YouTube clones the whole control bar', async()=>{
   const controls=document.querySelector('.ytp-right-controls')!;
   controls.replaceWith(controls.cloneNode(true)); await flush();
   expect(document.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(1);
-  expect(button().nextElementSibling?.className).toBe('ytp-settings-button');
+  expect(document.querySelectorAll('.wupage-video-ocr-button')).toHaveLength(1);
+  expect(button().nextElementSibling).toBe(frameButton());
+  expect(frameButton().nextElementSibling?.className).toBe('ytp-settings-button');
   sessionClick(); await flush();
   expect(vi.mocked(sendRuntimeRequest).mock.calls.filter(([r])=>r.type==='TRANSLATE_VIDEO_SUBTITLES')).toHaveLength(1);
 });
@@ -365,7 +380,7 @@ it('ignores caption text and progress changes while the native button is already
   const caption=document.createElement('div');video.parentElement!.append(caption);await flush();
   const scan=vi.spyOn(video.parentElement!,'querySelectorAll');
   for(let i=0;i<30;i++){caption.textContent='Caption '+i;await flush();}
-  expect(scan.mock.calls.filter(([selector])=>selector==='.wupage-ai-cc-button')).toHaveLength(0);
+  expect(scan.mock.calls.filter(([selector])=>selector==='.wupage-ai-cc-button'||selector==='.wupage-video-ocr-button')).toHaveLength(0);
 });
 it('does not remeasure native overlay layouts on every playback tick',async()=>{
   sessionClick();await flush();
@@ -390,7 +405,8 @@ it('inserts beside CC and Settings in the new nested YouTube controls',async()=>
   controls.innerHTML='<div class="ytp-right-controls-left"><button class="ytp-subtitles-button">CC</button><button class="ytp-settings-button">Settings</button></div><div class="ytp-right-controls-right"><button>Fullscreen</button></div>';await flush();
   expect(button().parentElement?.className).toBe('ytp-right-controls-left');
   expect(button().previousElementSibling?.className).toBe('ytp-subtitles-button');
-  expect(button().nextElementSibling?.className).toBe('ytp-settings-button');
+  expect(button().nextElementSibling).toBe(frameButton());
+  expect(frameButton().nextElementSibling?.className).toBe('ytp-settings-button');
 });
 it('can cancel while enabling the feature without starting a late translation',async()=>{
   let save!:()=>void;const original=vi.mocked(sendRuntimeRequest).getMockImplementation()!;

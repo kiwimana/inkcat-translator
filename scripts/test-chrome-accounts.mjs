@@ -105,9 +105,19 @@ try{
  listeners.set('Fetch.requestPaused',[event=>{if(event.sessionId===video.session)void send('Fetch.fulfillRequest',{requestId:event.params.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'text/html;charset=utf-8'}],body:Buffer.from(videoHtml).toString('base64')},video.session);}]);
  await send('Page.navigate',{url:'https://www.youtube.com/watch?v=local-fixture'},video.session);
  await waitFor(()=>evaluate(video.session,`!!document.querySelector('.wupage-ai-cc-button')`));
- const control=await evaluate(video.session,`(()=>{const b=document.querySelector('.wupage-ai-cc-button');b.setAttribute('aria-busy','true');const s=getComputedStyle(b.querySelector('.wupage-video-busy-ring'));return {next:b.nextElementSibling.className,animation:s.animationName,display:s.display,width:s.width};})()`);
- assert.equal(control.next,'ytp-settings-button');assert.equal(control.animation,'wupage-video-busy-spin');assert.equal(control.display,'block');assert.equal(control.width,'17px');
- check('YouTube player AI button is mounted before Settings and its loading circle renders in Chrome');
+ const control=await evaluate(video.session,`(()=>{const b=document.querySelector('.wupage-ai-cc-button'),ocr=document.querySelector('.wupage-video-ocr-button'),gear=ocr.nextElementSibling;b.setAttribute('aria-busy','true');const s=getComputedStyle(b.querySelector('.wupage-video-busy-ring'));return {inOrder:b.nextElementSibling===ocr&&gear.classList.contains('ytp-settings-button'),overlap:b.getBoundingClientRect().right>ocr.getBoundingClientRect().left+.5||ocr.getBoundingClientRect().right>gear.getBoundingClientRect().left+.5,animation:s.animationName,display:s.display,width:s.width};})()`);
+ assert.equal(control.inOrder,true);assert.equal(control.overlap,false);assert.equal(control.animation,'wupage-video-busy-spin');assert.equal(control.display,'block');assert.equal(control.width,'17px');
+ check('YouTube player shows adjacent AI and OCR buttons without overlapping Settings');
+ const mouseOnVideo=async selector=>{
+  const point=await evaluate(video.session,`(()=>{const node=${selector};if(!node)return null;const rect=node.getBoundingClientRect();return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};})()`);
+  assert.ok(point);
+  for(const type of ['mousePressed','mouseReleased']) await send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1},video.session);
+ };
+ await send('Page.bringToFront',{},video.session);
+ await mouseOnVideo('document.querySelector(".wupage-video-ocr-button")');
+ await waitFor(()=>evaluate(video.session,`(()=>{const status=document.querySelector('[data-wupage-video]').shadowRoot.querySelector('.frame-status');return !status.hidden&&status.textContent;})()`));
+ assert.equal(await evaluate(video.session,`document.querySelector('.wupage-ai-cc-button').getAttribute('aria-expanded')`),'false');
+ check('the adjacent OCR button responds to a single click without opening the subtitles menu');
  await evaluate(video.session,`document.querySelector('.wupage-ai-cc-button').click();true`);
  await waitFor(()=>evaluate(video.session,`document.querySelector('[data-wupage-video]')?.shadowRoot.querySelector('.panel')?.matches(':popover-open')`));
  const contextMenu=await evaluate(video.session,`(()=>{const host=document.querySelector('[data-wupage-video]'),root=host.shadowRoot,panel=root.querySelector('.panel'),r=panel.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight,toolbarHidden:getComputedStyle(root.querySelector('.toolbar')).display==='none',automaticOff:!root.querySelector('.automatic').checked,automaticAvailable:!root.querySelector('.automatic').disabled};})()`);
@@ -133,10 +143,17 @@ try{
   await evaluate(video.session,`(()=>{const bar=document.querySelector('.ytp-right-controls');bar.replaceWith(bar.cloneNode(true));document.dispatchEvent(new Event('yt-navigate-finish'));return true;})()`);
   await waitFor(()=>evaluate(video.session,`document.querySelectorAll('.wupage-ai-cc-button').length===1`));await delay(200);
   assert.equal(await evaluate(video.session,`document.querySelectorAll('.wupage-ai-cc-button').length`),1);
+  assert.equal(await evaluate(video.session,`document.querySelectorAll('.wupage-video-ocr-button').length`),1);
  }
  await evaluate(video.session,`(()=>{const original=document.querySelector('video');const extra=original.cloneNode(false);extra.srcObject=original.srcObject;original.parentElement.prepend(extra);return true;})()`);await delay(500);
  assert.equal(await evaluate(video.session,`document.querySelectorAll('.wupage-ai-cc-button').length`),1);
- check('repeated YouTube navigation, cloned controls and additional video elements keep exactly one AI button');
+ assert.equal(await evaluate(video.session,`document.querySelectorAll('.wupage-video-ocr-button').length`),1);
+ check('repeated YouTube navigation, cloned controls and additional video elements keep one button of each kind');
+ await send('Page.navigate',{url:'https://www.youtube.com/shorts/local-fixture'},video.session);
+ await waitFor(()=>evaluate(video.session,`!!document.querySelector('[data-wupage-video][data-shorts]')`));
+ const shorts=await evaluate(video.session,`(()=>{const root=document.querySelector('[data-wupage-video][data-shorts]').shadowRoot,b=root.querySelector('.toggle'),ocr=root.querySelector('.frame-ocr-button');return {adjacent:b.nextElementSibling===ocr,apply:ocr.getBoundingClientRect().width>0,native:!!document.querySelector('.wupage-video-ocr-button')};})()`);
+ assert.deepEqual(shorts,{adjacent:true,apply:true,native:false});
+ check('Shorts keeps the OCR button beside AI subtitles in the floating toolbar');
  assert.equal(await evaluate(workerSession,'globalThis.__accountTestNativeCalls'),0);
  assert.equal((await api(`return (await chrome.runtime.sendMessage({type:'GET_TRANSLATION_DEBUG'})).data;`)).tasks.length,0);
  if(process.platform==='win32'){
