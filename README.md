@@ -8,9 +8,9 @@
 
 [下載擴充與橋接](https://github.com/kiwimana/wupage-codex-translator/releases/latest) · [問題回報](https://github.com/kiwimana/wupage-codex-translator/issues)
 
-**墨貓翻譯 v1.19.0** 新增 PDF 跨頁查找、左右雙語 PDF、整軌字幕下載、詞彙表與單字本。[版本與功能來源](docs/upstream-integration.md)
+**墨貓翻譯 v1.19.1** 新增雙語字幕分框、影片畫面 OCR，並修正進度更新時字幕選單跳動。[版本與功能來源](docs/upstream-integration.md)
 
-[下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.0/wupage-codex-1.19.0-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
+[下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.1/wupage-codex-1.19.1-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
 
 ## 桌面帳號翻譯：不保留一般本機聊天紀錄
 
@@ -85,7 +85,7 @@ Firefox 可查看[明暗模式與字幕使用畫面](docs/firefox-signed-release
 
 1. 下載 [Firefox 正式簽署 XPI](docs/firefox-signed-release.md)，保留 `.xpi` 檔案。
 2. Firefox 開啟 `about:addons`，按齒輪「所有附加元件的工具」→「從檔案安裝附加元件」，選取 XPI 並確認安裝。**這是永久安裝，正常關閉及重啟 Firefox 後仍會保留。**
-3. 若使用本機帳號，下載 [Windows 橋接 ZIP](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.0/wupage-codex-1.19.0-windows-bridge.zip)，解壓到固定資料夾，並安裝所選官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。在橋接資料夾執行：
+3. 若使用本機帳號，下載 [Windows 橋接 ZIP](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.1/wupage-codex-1.19.1-windows-bridge.zip)，解壓到固定資料夾，並安裝所選官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。在橋接資料夾執行：
 
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Browser Firefox
@@ -105,7 +105,7 @@ Firefox ZIP 保留供開發測試；以 `about:debugging` 載入 `manifest.json`
 
 ## 擴充自動更新
 
-**Firefox 正式版 v1.19.0 支援瀏覽器原生自動更新。** v1.17.2 或更舊版本可用 v1.19.0 簽署 XPI 直接覆蓋升級，同識別碼會保留設定。完成後可由 Firefox 定期檢查更新。小視窗底部版本按鈕及設定頁「擴充更新」可查看說明。
+**Firefox 正式版 v1.19.1 支援瀏覽器原生自動更新。** v1.17.2 或更舊版本可用 v1.19.1 簽署 XPI 直接覆蓋升級，同識別碼會保留設定。完成後可由 Firefox 定期檢查更新。小視窗底部版本按鈕及設定頁「擴充更新」可查看說明。
 
 - 預設每 6 小時向本儲存庫 GitHub Release 檢查穩定版，可關閉；也可按「立即檢查」。小視窗會提示新版，不會送出網頁內容或啟動 AI 登入。
 - **Chrome 自動安裝**：先將新版橋接解壓到原橋接資料夾，執行下列指令（把路徑換成在 `chrome://extensions` 載入的擴充資料夾），再到設定頁開啟「自動安裝 Chrome 更新」。預設不自動覆寫檔案。
