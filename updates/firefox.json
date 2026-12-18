@@ -1,7 +1,19 @@
 {
   "addons": {
     "codex-translator@wupage.local": {
-      "updates": []
+      "updates": [
+        {
+          "version": "1.19.0",
+          "update_link": "https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.0/wupage-codex-1.19.0-firefox-signed.xpi",
+          "update_hash": "sha256:eb363a9dc0606e3e9db8167d4eb86320df5f2634019d9652ec4d841d51f9dfab",
+          "update_info_url": "https://github.com/kiwimana/wupage-codex-translator/releases/tag/v1.19.0",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "154.0"
+            }
+          }
+        }
+      ]
     }
   }
 }
