@@ -3,10 +3,10 @@
     "codex-translator@wupage.local": {
       "updates": [
         {
-          "version": "1.19.1",
-          "update_link": "https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.1/wupage-codex-1.19.1-firefox-signed.xpi",
-          "update_hash": "sha256:4119ee6562935c975f5fb1cd7f1ea87dd407e2d93cce9b01d85375efd1fba52c",
-          "update_info_url": "https://github.com/kiwimana/wupage-codex-translator/releases/tag/v1.19.1",
+          "version": "1.19.2",
+          "update_link": "https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.2/wupage-codex-1.19.2-firefox-signed.xpi",
+          "update_hash": "sha256:eedb5bfc63a9fdda4a969596d85bb17635f9b4d8ad04354a82e0f252691e5bb7",
+          "update_info_url": "https://github.com/kiwimana/wupage-codex-translator/releases/tag/v1.19.2",
           "applications": {
             "gecko": {
               "strict_min_version": "154.0"
