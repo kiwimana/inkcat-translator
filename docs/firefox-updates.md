@@ -8,7 +8,7 @@ Mozilla 簽署、GitHub 自行分發，不是公開上架商店。`codex-transla
 
 ## 使用者
 
-先安裝 v1.18.1 正式簽署 XPI。在 `about:addons` → 墨貓翻譯 → 詳細資訊將「允許自動更新」選為「開啟」，之後 Firefox 定期檢查，通常約每日；可用附加元件管理員的「檢查更新」提前檢查。新版本若新增權限，Firefox 可能要求使用者確認。
+先安裝 v1.19.0 正式簽署 XPI。在 `about:addons` → 墨貓翻譯 → 詳細資訊將「允許自動更新」選為「開啟」，之後 Firefox 定期檢查，通常約每日；可用附加元件管理員的「檢查更新」提前檢查。新版本若新增權限，Firefox 可能要求使用者確認。
 
 v1.17.2 或更舊的 XPI 沒有更新網址，需要這一次手動升級；同識別碼直接覆蓋，不要先移除。正常升級保留語言、服務、模型與字幕設定，不需要重新啟動，也不需要安裝或登入本機翻譯工具。以 about:debugging 載入的開發版不屬於此更新通道。
 
@@ -31,9 +31,9 @@ v1.17.2 或更舊的 XPI 沒有更新網址，需要這一次手動升級；同�
 ```sh
 python -B -m unittest discover -s tests -p test_firefox_updates.py
 python scripts/publish-firefox-updates.py
-npm run test:firefox:update
+npm run test:firefox:update -- /path/to/v1.17.2-firefox-signed.xpi
 ```
 
-第二行唯讀檢查，只有明確加 `--publish` 且有 GITHUB_TOKEN 才寫入。第三行須在目前版本簽署檔與公開清單完成後執行：在隔離 Firefox 設定檔永久安裝已簽署舊版，透過公開 HTTPS 清單進行真正背景下載、雜湊及簽章驗證，再檢查新版本、設定保留及重啟。舊版沒有 update_url，因此只在此測試設定檔覆寫預設更新網址；不關閉任何簽章驗證、不碰使用者設定檔、不呼叫真實 AI。
+第二行唯讀檢查，只有明確加 `--publish` 且有 GITHUB_TOKEN 才寫入。第三行須提供先前保存的 Mozilla 簽署 v1.17.2 XPI，並在目前版本簽署檔與公開清單發布後執行。測試先驗證舊版 XPI 的 SHA-256，再於隔離的 Firefox 設定檔永久安裝，透過公開 HTTPS 清單進行背景下載及簽章驗證，最後檢查新版本、設定保留及重啟。舊版缺少 update_url，因此僅在測試設定檔覆寫預設更新網址。
 
 官方文件：[自行分發與更新](https://extensionworkshop.com/documentation/manage/updating-your-extension/)。

@@ -10,4 +10,6 @@
 
 [Chrome 與 Firefox 使用畫面](https://github.com/kiwimana/wupage-codex-translator/blob/codex-firefox/README.md#使用畫面) · [功能來源與版本紀錄](https://github.com/kiwimana/wupage-codex-translator/blob/codex-firefox/docs/upstream-integration.md)
 
-Firefox ZIP 可供開發測試。正式 XPI 需等 Mozilla 簽署完成才會出現在下載與自動更新清單。現有正式安裝可先繼續使用。
+[Firefox 正式安裝包（Mozilla 簽署）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.0/wupage-codex-1.19.0-firefox-signed.xpi) · [Firefox 自動更新清單](https://raw.githubusercontent.com/kiwimana/wupage-codex-translator/codex-firefox/updates/firefox.json)
+
+Firefox v1.17.2 或更舊版本可用正式 XPI 直接覆蓋升級並保留設定。之後由 Firefox 檢查 GitHub 上的簽署版本。Firefox ZIP 可供開發測試。

@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export async function startFirefox(output, extension, preferences = {}, options = {}) {
@@ -95,7 +96,17 @@ export async function startFirefox(output, extension, preferences = {}, options 
   const close = async () => {
     try { await command('Marionette:Quit', { flags: ['eForceQuit'] }, 5000); } catch { /* Process may already have exited. */ }
     socket.destroy();
-    if (child.exitCode === null) child.kill();
+    if (child.exitCode === null && child.signalCode === null) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        await once(child, 'exit', { signal: controller.signal });
+      } catch {
+        child.kill();
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
     await fs.writeFile(path.join(output, 'firefox.log'), log);
   };
   try {
