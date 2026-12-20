@@ -1,6 +1,6 @@
 # 墨貓翻譯 v1.19.2 Firefox 正式簽署版
 
-[下載正式 XPI](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.2/wupage-codex-1.19.2-firefox-signed.xpi) · [版本頁](https://github.com/kiwimana/wupage-codex-translator/releases/tag/v1.19.2) · [公開檢查報告](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.2/FIREFOX-SIGNED-CHECK.json) · [SHA-256 檢查碼](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.2/FIREFOX-SIGNED-SHA256SUMS.txt)
+[下載正式 XPI](https://github.com/kiwimana/inkcat-translator/releases/download/v1.19.2/wupage-codex-1.19.2-firefox-signed.xpi) · [版本頁](https://github.com/kiwimana/inkcat-translator/releases/tag/v1.19.2) · [公開檢查報告](https://github.com/kiwimana/inkcat-translator/releases/download/v1.19.2/FIREFOX-SIGNED-CHECK.json) · [SHA-256 檢查碼](https://github.com/kiwimana/inkcat-translator/releases/download/v1.19.2/FIREFOX-SIGNED-SHA256SUMS.txt)
 
 v1.19.2 已通過 Mozilla 審查並取得簽署，已加入 GitHub 的 Firefox 自動更新清單。已安裝舊正式版的使用者可直接覆蓋升級，原有設定會保留。
 
@@ -23,7 +23,7 @@ v1.19.2 已通過 Mozilla 審查並取得簽署，已加入 GitHub 的 Firefox �
 1. 使用 Firefox 154 或更新版本，下載 `wupage-codex-1.19.2-firefox-signed.xpi`。
 2. 開啟 `about:addons`，按齒輪「所有附加元件的工具」，選「從檔案安裝附加元件」。
 3. 選取 XPI 並確認安裝。完成後可在附加元件管理員看到擴充套件。已發布的舊版顯示「WuPage ChatGPT 翻譯」，新版顯示「墨貓翻譯」。
-4. 選擇翻譯服務及目標語言，再重新整理要翻譯的網頁。選 Microsoft、Google 等服務可直接使用。Codex、Gemini CLI、Claude Code 帳號模式另需安裝自己的工具及 Windows 本機橋接。詳見 [README](../README.md#firefox-安裝windows)及 [Windows 本機橋接下載](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.2/wupage-codex-1.19.2-windows-bridge.zip)。
+4. 選擇翻譯服務及目標語言，再重新整理要翻譯的網頁。選 Microsoft、Google 等服務可直接使用。Codex、Gemini CLI、Claude Code 帳號模式另需安裝自己的工具及 Windows 本機橋接。詳見 [README](../README.md#firefox-安裝windows)及 [Windows 本機橋接下載](https://github.com/kiwimana/inkcat-translator/releases/download/v1.19.2/wupage-codex-1.19.2-windows-bridge.zip)。
 
 若先前以 `about:debugging` 載入相同識別碼的暫存版，先正常重啟 Firefox 結束暫存載入，再安裝正式 XPI。避免先移除擴充或清除資料，以保留原有設定。不同識別碼的私人改版需要另外搬移設定與重新註冊橋接，設定不會自動跨識別碼共用。
 
@@ -37,7 +37,7 @@ Firefox ZIP 與原始碼建置輸出仍供開發測試。以「載入暫用附�
 | Firefox 識別碼 | `codex-translator@wupage.local` |
 | 原生主機名稱 | `org.wupage.codex_bridge` |
 | 分發方式 | Mozilla 簽署，GitHub 自行分發（unlisted） |
-| 原始碼 | [v1.19.2 原始碼](https://github.com/kiwimana/wupage-codex-translator/tree/v1.19.2) |
+| 原始碼 | [v1.19.2 原始碼](https://github.com/kiwimana/inkcat-translator/tree/v1.19.2) |
 | XPI 大小與 SHA-256 | 以上方公開檢查報告與檢查碼檔為準 |
 
 此 XPI 經 Mozilla 簽署，透過固定的 GitHub HTTPS 更新清單自行分發。在 `about:addons` → 墨貓翻譯 → 詳細資訊將「允許自動更新」設為「開啟」，之後 Firefox 會定期下載已簽署正式版，核對 SHA-256 與 Mozilla 簽章並保留設定。通常約每日檢查。新增權限可能需要確認。

@@ -4,6 +4,8 @@ v1.18.1 起，Firefox 帳號版 manifest 的 `browser_specific_settings.gecko.up
 
 https://raw.githubusercontent.com/kiwimana/wupage-codex-translator/codex-firefox/updates/firefox.json
 
+正式儲存庫已改名為 [kiwimana/inkcat-translator](https://github.com/kiwimana/inkcat-translator)。已簽署的 XPI 和後續建置沿用上方網址，以維持既有安裝的原生更新。
+
 Mozilla 簽署、GitHub 自行分發，不是公開上架商店。`codex-translator@wupage.local` 必須保持不變，固定分支與更新路徑也不可移除或隨意搬遷，否則已安裝的版本無法找到更新。通道設定集中於 `updates/channel.json`；Chrome 及非帳號版不加入此網址。
 
 ## 使用者

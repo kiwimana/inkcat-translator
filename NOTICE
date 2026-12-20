@@ -28,5 +28,5 @@ Their notices are included with the corresponding resources, including:
 - licenses/: UI icon licenses.
 - pdf-fonts/: SIL Open Font License and optional font provenance.
 
-This fork: https://github.com/kiwimana/wupage-codex-translator
+This fork: https://github.com/kiwimana/inkcat-translator
 Build instructions for this fork: docs/codex-development.md

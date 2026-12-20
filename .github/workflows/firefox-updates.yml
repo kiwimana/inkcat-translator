@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.repository == 'kiwimana/wupage-codex-translator'
+    if: github.repository == 'kiwimana/inkcat-translator'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

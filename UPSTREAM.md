@@ -1,7 +1,7 @@
 # 來源紀錄
 
 - 原始專案：[mr-wuliu/wupage](https://github.com/mr-wuliu/wupage)
-- GitHub fork 關係：`kiwimana/wupage-codex-translator` → `mr-wuliu/wupage`
+- GitHub fork 關係：`kiwimana/inkcat-translator` → `mr-wuliu/wupage`
 - 預設改版分支：`codex-firefox`；`main` 保留上游版本。
 - 本地修改起點：`1342d050cd18afd63d5bb28333d34eeee5fb0e96`
 - 維護版本：墨貓翻譯 v1.19.0。此版選擇性移植至上游 v1.28.0 的功能，詳見 [來源與版本紀錄](docs/upstream-integration.md)。

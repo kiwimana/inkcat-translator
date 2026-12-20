@@ -6,11 +6,11 @@
 
 [![Firefox 的墨貓翻譯明亮與深色翻譯面板](docs/firefox-popup-preview.png)](docs/firefox-signed-release.md#firefox-使用畫面)
 
-[下載擴充與橋接](https://github.com/kiwimana/wupage-codex-translator/releases/latest) · [問題回報](https://github.com/kiwimana/wupage-codex-translator/issues)
+[下載擴充與橋接](https://github.com/kiwimana/inkcat-translator/releases/latest) · [問題回報](https://github.com/kiwimana/inkcat-translator/issues)
 
 **墨貓翻譯 v1.19.2** 將畫面 OCR 移到 AI 字幕旁，長影片和 Shorts 都能直接點擊螢幕圖示。[版本與功能來源](docs/upstream-integration.md)
 
-[下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.2/wupage-codex-1.19.2-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
+[下載 Firefox 正式安裝包（XPI）](https://github.com/kiwimana/inkcat-translator/releases/download/v1.19.2/wupage-codex-1.19.2-firefox-signed.xpi) · [正式版資訊與檢查結果](docs/firefox-signed-release.md) · [安裝步驟](#firefox-安裝windows)
 
 ## 桌面帳號翻譯：不保留一般本機聊天紀錄
 
@@ -53,7 +53,7 @@ Codex 與 Claude 的不保存模式，和 Gemini 的「暫存後清理」有差�
 
 需要 Chrome 127+、Node.js 22+，以及至少一個本機工具：Codex、Gemini CLI 或 Claude Code。使用者自行安裝工具與登入，單純載入擴充不會連結帳號或翻譯。
 
-1. 從 [Releases](https://github.com/kiwimana/wupage-codex-translator/releases/latest) 下載 **`chrome.zip` 結尾**的擴充包與 **`windows-bridge.zip` 結尾**的橋接包，分別解壓縮到固定資料夾。
+1. 從 [Releases](https://github.com/kiwimana/inkcat-translator/releases/latest) 下載 **`chrome.zip` 結尾**的擴充包與 **`windows-bridge.zip` 結尾**的橋接包，分別解壓縮到固定資料夾。
 2. Chrome 網址列輸入 `chrome://extensions`，開啟右上角「開發人員模式」。
 3. 按「載入未封裝項目」，選擇 Chrome 擴充解壓縮後、含根 `manifest.json` 的資料夾。
 4. 在橋接解壓縮資料夾執行：
@@ -85,7 +85,7 @@ Firefox 可查看[明暗模式與字幕使用畫面](docs/firefox-signed-release
 
 1. 下載 [Firefox 正式簽署 XPI](docs/firefox-signed-release.md)，保留 `.xpi` 檔案。
 2. Firefox 開啟 `about:addons`，按齒輪「所有附加元件的工具」→「從檔案安裝附加元件」，選取 XPI 並確認安裝。**這是永久安裝，正常關閉及重啟 Firefox 後仍會保留。**
-3. 若使用本機帳號，下載 [Windows 橋接 ZIP](https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.2/wupage-codex-1.19.2-windows-bridge.zip)，解壓到固定資料夾，並安裝所選官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。在橋接資料夾執行：
+3. 若使用本機帳號，下載 [Windows 橋接 ZIP](https://github.com/kiwimana/inkcat-translator/releases/download/v1.19.2/wupage-codex-1.19.2-windows-bridge.zip)，解壓到固定資料夾，並安裝所選官方工具：[Codex](https://developers.openai.com/codex/cli/)、[Gemini CLI](https://geminicli.com/docs/get-started/installation/) 或 [Claude Code](https://code.claude.com/docs/en/setup)。在橋接資料夾執行：
 
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Browser Firefox

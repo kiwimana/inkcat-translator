@@ -4,9 +4,9 @@
       "updates": [
         {
           "version": "1.19.2",
-          "update_link": "https://github.com/kiwimana/wupage-codex-translator/releases/download/v1.19.2/wupage-codex-1.19.2-firefox-signed.xpi",
+          "update_link": "https://github.com/kiwimana/inkcat-translator/releases/download/v1.19.2/wupage-codex-1.19.2-firefox-signed.xpi",
           "update_hash": "sha256:eedb5bfc63a9fdda4a969596d85bb17635f9b4d8ad04354a82e0f252691e5bb7",
-          "update_info_url": "https://github.com/kiwimana/wupage-codex-translator/releases/tag/v1.19.2",
+          "update_info_url": "https://github.com/kiwimana/inkcat-translator/releases/tag/v1.19.2",
           "applications": {
             "gecko": {
               "strict_min_version": "154.0"
