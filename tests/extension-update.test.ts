@@ -20,6 +20,15 @@ it('rejects prereleases, foreign URLs and oversized assets',()=>{
   const data=release();data.assets[0].browser_download_url='https://example.com/update.zip';expect(()=>releaseUpdate(data,'chrome')).toThrow();
   const large=release();large.assets[0].size=10_000_000;expect(()=>releaseUpdate(large,'chrome')).toThrow();
 });
+it('accepts exact assets from the renamed GitHub repository',()=>{
+  const data = release();
+  const asset = data.assets[0];
+  asset.browser_download_url = asset.browser_download_url.replace('/wupage-codex-translator/', '/inkcat-translator/');
+  expect(releaseUpdate(data, 'chrome')).toMatchObject({
+    releaseUrl: 'https://github.com/kiwimana/inkcat-translator/releases/tag/v1.9.0',
+    downloadUrl: asset.browser_download_url,
+  });
+});
 it('opens update status without contacting native accounts or GitHub',async()=>{
   expect(await updateStatus()).toMatchObject({autoCheck:true,autoInstall:false,available:false,currentVersion:'1.8.1'});
   expect(fetch).not.toHaveBeenCalled();expect(native).not.toHaveBeenCalled();

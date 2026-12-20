@@ -6,8 +6,10 @@ export function supportsFirefoxAutomaticUpdates(manifest: chrome.runtime.Manifes
   return settings?.gecko?.update_url === FIREFOX_UPDATE_URL;
 }
 
-export const UPDATE_API = "https://api.github.com/repos/kiwimana/wupage-codex-translator/releases/latest";
-export const RELEASES_URL = "https://github.com/kiwimana/wupage-codex-translator/releases/latest";
+export const UPDATE_API = "https://api.github.com/repositories/1441367772/releases/latest";
+export const GITHUB_URL = `https://github.com/${firefoxChannel.repository}`;
+export const RELEASES_URL = `${GITHUB_URL}/releases/latest`;
+const releaseRepositories = ["https://github.com/kiwimana/inkcat-translator", "https://github.com/kiwimana/wupage-codex-translator"];
 export const UPDATE_KEY = "wupage.extensionUpdate.v1";
 export const UPDATE_ALARM = "wupage-extension-update";
 export interface ExtensionUpdateState {
@@ -28,8 +30,8 @@ export function releaseUpdate(value: unknown, browser: "chrome" | "firefox"): Pi
   if (!data || data.draft !== false || data.prerelease !== false || !/^v\d+(?:\.\d+){1,3}$/u.test(data.tag_name ?? "")) throw new Error("找不到有效的穩定版本。");
   const version = data.tag_name!.slice(1); compareVersions(version, version);
   const name = `wupage-codex-${version}-${browser}.zip`;
-  const url = `https://github.com/kiwimana/wupage-codex-translator/releases/download/v${version}/${name}`;
   const asset = Array.isArray(data.assets) ? data.assets.find(item => item.name === name) : undefined;
-  if (!asset || asset.browser_download_url !== url || !asset.size || asset.size >= 10_000_000) throw new Error("更新套件不存在或來源不符。");
-  return { latestVersion: version, releaseUrl: `https://github.com/kiwimana/wupage-codex-translator/releases/tag/v${version}`, downloadUrl: url };
+  const repository = releaseRepositories.find(origin => asset?.browser_download_url === `${origin}/releases/download/v${version}/${name}`);
+  if (!repository || !asset?.size || asset.size >= 10_000_000) throw new Error("更新套件不存在或來源不符。");
+  return { latestVersion: version, releaseUrl: `${repository}/releases/tag/v${version}`, downloadUrl: asset.browser_download_url };
 }

@@ -23,6 +23,7 @@ import { applyPopupMenuLayout } from "../shared/popup-menu";
 import { paragraphClickHint } from "../shared/local-shortcuts";
 import { CHATGPT_BUILD } from "../shared/chatgpt-build";
 import { setupExtensionUpdateUI } from "../shared/extension-update-ui";
+import { GITHUB_URL } from "../shared/extension-update";
 import { DESKTOP_ACCOUNTS, desktopEngine } from "../shared/desktop-account";
 
 renderUiIcons();
@@ -54,8 +55,7 @@ const clearCacheButton = query<HTMLButtonElement>("#clearCache");
 const optionsButton = query<HTMLButtonElement>("#openOptions");
 const githubButton = query<HTMLButtonElement>("#openGithub");
 const websiteButton = query<HTMLButtonElement>("#openWebsite");
-const GITHUB_URL = "https://github.com/kiwimana/wupage-codex-translator";
-const WEBSITE_URL = "https://github.com/kiwimana/wupage-codex-translator#readme";
+const WEBSITE_URL = `${GITHUB_URL}#readme`;
 
 let settings: ExtensionSettings;
 let paragraphMode = false;

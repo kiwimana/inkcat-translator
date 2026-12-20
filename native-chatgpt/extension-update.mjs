@@ -3,8 +3,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import chromeIdentity from './chrome-extension.json' with { type: 'json' };
 
-const api = 'https://api.github.com/repos/kiwimana/wupage-codex-translator/releases/latest';
-const repository = 'https://github.com/kiwimana/wupage-codex-translator';
+const api = 'https://api.github.com/repositories/1441367772/releases/latest';
+const releaseRepositories = ['https://github.com/kiwimana/inkcat-translator', 'https://github.com/kiwimana/wupage-codex-translator'];
 export function compareVersions(a, b) {
   if (![a,b].every(value => typeof value === 'string' && /^\d{1,5}(?:\.\d{1,5}){1,3}$/.test(value))) throw new Error('更新版本格式無效。');
   const left = a.split('.').map(Number), right = b.split('.').map(Number);
@@ -15,11 +15,12 @@ export function validateRelease(data) {
   if (!data || data.draft !== false || data.prerelease !== false || !/^v\d+(?:\.\d+){1,3}$/.test(data.tag_name ?? '')) throw new Error('找不到有效的穩定版本。');
   const version = data.tag_name.slice(1); compareVersions(version, version);
   const name = `wupage-codex-${version}-chrome.zip`;
-  const prefix = `${repository}/releases/download/v${version}/`;
   const asset = data.assets?.find(item => item.name === name);
   const sums = data.assets?.find(item => item.name === 'SHA256SUMS.txt');
-  if (!asset || asset.browser_download_url !== prefix + name || !Number.isInteger(asset.size) || asset.size < 1 || asset.size >= 10_000_000
-    || !sums || sums.browser_download_url !== prefix + 'SHA256SUMS.txt') throw new Error('更新套件或校驗碼來源不符。');
+  const prefix = releaseRepositories.map(origin => `${origin}/releases/download/v${version}/`)
+    .find(url => asset?.browser_download_url === url + name);
+  if (!prefix || !Number.isInteger(asset?.size) || asset.size < 1 || asset.size >= 10_000_000
+    || sums?.browser_download_url !== prefix + 'SHA256SUMS.txt') throw new Error('更新套件或校驗碼來源不符。');
   return { version, name, url: asset.browser_download_url, sumsUrl: sums.browser_download_url, size: asset.size };
 }
 export function validateManifest(manifest, version) {

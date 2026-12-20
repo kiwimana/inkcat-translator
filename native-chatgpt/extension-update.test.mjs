@@ -23,6 +23,17 @@ test('native updater validates exact repository assets and a unique checksum',()
   assert.equal(validateRelease(data).version,version);data.assets[0].browser_download_url='https://example.com/bad.zip';assert.throws(()=>validateRelease(data));
   assert.equal(checksumFrom(`${hash}  ${name}\n`,name),hash);assert.throws(()=>checksumFrom(`${hash}  ${name}\n${hash}  ${name}`,name));
 });
+test('renamed repository requires both assets under the same release path',()=>{
+  const name = 'wupage-codex-1.9.0-chrome.zip';
+  const prefix = 'https://github.com/kiwimana/inkcat-translator/releases/download/v1.9.0/';
+  const data = {draft:false, prerelease:false, tag_name:'v1.9.0', assets:[
+    {name, size:100, browser_download_url:prefix + name},
+    {name:'SHA256SUMS.txt', browser_download_url:prefix + 'SHA256SUMS.txt'},
+  ]};
+  assert.equal(validateRelease(data).url, prefix + name);
+  data.assets[1].browser_download_url = data.assets[1].browser_download_url.replace('/inkcat-translator/', '/wupage-codex-translator/');
+  assert.throws(() => validateRelease(data), /來源不符/);
+});
 test('SHA failure does not extract or change the installed extension',()=>fixture(async(root,target)=>{
   await assert.rejects(applyExtensionUpdate(target,release,bytes,'0'.repeat(64),()=>assert.fail('must not extract')),/SHA-256/);
   assert.equal(await fs.readFile(path.join(target,'old.js'),'utf8'),'original');assert.deepEqual(await fs.readdir(root),['chrome']);
