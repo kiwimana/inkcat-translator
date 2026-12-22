@@ -6,7 +6,7 @@
 
 [![Firefox 的墨貓翻譯明亮與深色翻譯面板](docs/firefox-popup-preview.png)](docs/firefox-signed-release.md#firefox-使用畫面)
 
-[下載擴充與橋接](https://github.com/kiwimana/inkcat-translator/releases/latest) · [問題回報](https://github.com/kiwimana/inkcat-translator/issues)
+[墨貓翻譯公開首頁](https://github.com/kiwimana/inkcat-translator-home) · [下載擴充與橋接](https://github.com/kiwimana/inkcat-translator/releases/latest) · [問題回報](https://github.com/kiwimana/inkcat-translator/issues)
 
 **墨貓翻譯 v1.19.2** 將畫面 OCR 移到 AI 字幕旁，長影片和 Shorts 都能直接點擊螢幕圖示。[版本與功能來源](docs/upstream-integration.md)
 
