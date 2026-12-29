@@ -43,6 +43,19 @@ try{
  const workerSession=await attach(worker.targetId);
  await waitFor(()=>evaluate(workerSession,`typeof chrome!=='undefined'&&!!chrome.runtime?.connectNative`));
  await evaluate(workerSession,`globalThis.__accountTestNativeCalls=0;chrome.runtime.connectNative=()=>{globalThis.__accountTestNativeCalls++;throw new Error('Native calls disabled in UI test');};true`);
+ await evaluate(workerSession,`(() => {
+  const originalFetch=globalThis.fetch;
+  globalThis.__catalogCodexModel='gpt-fixture-new';
+  globalThis.fetch=(url,options)=>{
+   const source=String(url);
+   if(source.endsWith('/models-manager/models.json'))return Promise.resolve(new Response(JSON.stringify({models:['gpt-6-luna',globalThis.__catalogCodexModel].map(slug=>({slug,visibility:'list'}))})));
+   if(source.endsWith('/core/src/config/models.ts'))return Promise.resolve(new Response("export const FLASH = 'gemini-7-fixture';\\nexport const GEMINI_MODEL_ALIAS_FLASH = 'flash';\\nexport const VALID_GEMINI_MODELS = new Set([FLASH]);"));
+   if(source.endsWith('/model-config.md'))return Promise.resolve(new Response('### Model aliases\\n| '+String.fromCharCode(96)+'haiku'+String.fromCharCode(96)+' | fast |\\n| '+String.fromCharCode(96)+'sonnet'+String.fromCharCode(96)+' | standard |'));
+   if(source.endsWith('/models/overview.md'))return Promise.resolve(new Response('| Claude API ID | '+String.fromCharCode(96)+'claude-fixture-new'+String.fromCharCode(96)+' |'));
+   return originalFetch(url,options);
+  };
+  return true;
+ })()`);
  const options=await page(base+'options.html');
  await waitFor(()=>evaluate(options.session,`document.querySelector('#providerForm')?.dataset.providerId==='chatgpt-desktop'`));
  const manifest=await evaluate(options.session,`chrome.runtime.getManifest()`);assert.ok(manifest.permissions.includes('nativeMessaging'));assert.equal(manifest.background.service_worker,'background.js');assert.equal(manifest.browser_specific_settings,undefined);
@@ -57,13 +70,21 @@ try{
  await evaluate(options.session,`document.getElementById('skipSameLanguage').checked=true;document.querySelector('#save').click();true`);
  await waitFor(()=>api(`return (await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data.skipSameLanguage===true;`));
  check('same-language translation is skipped before native work and the general settings switch persists');
- for(const [id,model] of [['chatgpt-desktop','gpt-6-luna'],['gemini-desktop','flash'],['claude-desktop','haiku']]){
+ for(const [id,model,published] of [['chatgpt-desktop','gpt-6-luna','gpt-fixture-new'],['gemini-desktop','flash','gemini-7-fixture'],['claude-desktop','haiku','claude-fixture-new']]){
   await evaluate(options.session,`document.querySelector('#providerTrigger').click();document.querySelector('[data-action="select"][data-provider-id="${id}"]').click();true`);
   await waitFor(()=>evaluate(options.session,`document.querySelector('#providerForm')?.dataset.providerId==='${id}'`));
   const state=await evaluate(options.session,`(()=>{const m=document.querySelector('#providerModel');return {automatic:m.options[0].textContent,status:document.querySelector('[data-role="desktop-account-status"]').textContent,connectDisabled:document.querySelector('[data-action="desktop-connect"]').disabled};})()`);
   assert.ok(state.automatic.includes('自動'));assert.ok(state.status.includes('尚未偵測'));assert.equal(state.connectDisabled,true);
+  await waitFor(()=>evaluate(options.session,`!!document.querySelector('#providerModel option[value="${published}"]')`));
   await evaluate(options.session,`document.querySelector('#providerModel').value='${model}';document.querySelector('#providerModel').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#save').click();true`);
   await waitFor(()=>api(`return (await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data.providers.find(p=>p.id==='${id}').model==='${model}';`));
+  if(id==='chatgpt-desktop'){
+   await evaluate(workerSession,`globalThis.__catalogCodexModel='gpt-fixture-refreshed';true`);
+   await waitFor(()=>evaluate(options.session,`!document.querySelector('[data-action="refresh-desktop-models"]').disabled`));
+   await evaluate(options.session,`document.querySelector('[data-action="refresh-desktop-models"]').click();true`);
+   await waitFor(()=>evaluate(options.session,`!!document.querySelector('#providerModel option[value="gpt-fixture-refreshed"]')`));
+   assert.equal(await evaluate(options.session,`document.querySelector('#providerModel').value`),model);
+  }
   check(`${id}: model saved with manual-only detection and connection`);
  }
  const content=await page(fixture);await waitFor(()=>evaluate(content.session,`document.querySelector('#wupage-floating-hitbox')?.hidden===false`));
@@ -83,6 +104,7 @@ try{
  await api(`await chrome.tabs.update(${tabId},{active:true});await chrome.action.openPopup();return true;`);
  const popupTarget=await waitFor(async()=>{const {targetInfos}=await send('Target.getTargets');return targetInfos.find(t=>t.url===base+'popup.html');});
  const popup=await attach(popupTarget.targetId);await waitFor(()=>evaluate(popup,`document.querySelector('#desktopModel')?.value==='haiku'`));
+ await waitFor(()=>evaluate(popup,`!!document.querySelector('#desktopModel option[value="claude-fixture-new"]')`));
  const popupState=await evaluate(popup,`(()=>{const p=document.querySelector('.popup');return {label:document.querySelector('.wupage-provider-name').textContent,mainHeight:p.scrollHeight,clientHeight:p.clientHeight,viewport:innerHeight,horizontal:p.scrollWidth>p.clientWidth};})()`);
  assert.ok(popupState.label.includes('Claude'));assert.equal(popupState.horizontal,false);assert.ok(popupState.mainHeight<=popupState.clientHeight+1&&popupState.mainHeight<=popupState.viewport+1,JSON.stringify(popupState));
  await evaluate(popup,`document.querySelector('#desktopModel').value='sonnet';document.querySelector('#desktopModel').dispatchEvent(new Event('change',{bubbles:true}));true`);await delay(250);

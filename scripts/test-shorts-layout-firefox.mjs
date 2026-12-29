@@ -48,9 +48,62 @@ try{
  await firefox.command('WebDriver:SetWindowRect',{width:1100,height:900});
  await click('.native-fullscreen');await waitFor(`return !!document.fullscreenElement`);report.fullscreen=await layout();assert.equal(report.fullscreen.overlap,false);check('Shorts fullscreen keeps native and translation buttons separate');await firefox.execute('document.exitFullscreen()');await waitFor('return !document.fullscreenElement');
  await layout();const shot=await firefox.command('WebDriver:TakeScreenshot',{id:null,highlights:[],full:false});await fs.writeFile(path.join(output,'shorts-controls.png'),Buffer.from(shot.value,'base64'));
+ const shortsId = await firefox.execute(`return document.querySelector('[data-wupage-video]').id;`);
  await firefox.execute(`history.pushState({},'', '/watch?v=normal');const p=document.querySelector('#movie_player');document.body.append(p);document.querySelector('ytd-reel-video-renderer').remove();p.style.width='640px';p.style.height='360px';p.querySelector('.native-header').remove();p.querySelector('.ytp-right-controls')?.remove();const controls=document.createElement('div');controls.className='ytp-right-controls';controls.innerHTML='<button class="ytp-button ytp-subtitles-button">CC</button><button class="ytp-button ytp-settings-button">Settings</button>';p.append(controls);document.dispatchEvent(new Event('yt-navigate-finish'));window.dispatchEvent(new Event('resize'));`);
- await waitFor(`return !!document.querySelector('.wupage-ai-cc-button') && !document.querySelector('[data-wupage-video]').hasAttribute('data-shorts')`);
+ await waitFor(`const h=document.querySelector('[data-wupage-video]');return !!document.querySelector('.wupage-ai-cc-button') && !!h && h.id !== '${shortsId}' && !h.hasAttribute('data-shorts')`);
  report.normalVideo=await waitFor(`const h=document.querySelector('[data-wupage-video]');return {attributes:[...h.attributes].map(a=>a.name),display:getComputedStyle(h.shadowRoot.querySelector('.toolbar')).display};`,r=>r.display==='none');check('switching from Shorts to a normal video restores the single native AI control');
+ await firefox.execute(`
+   const player = document.querySelector('#movie_player');
+   const bar = document.createElement('div');
+   bar.className = 'ytp-chrome-bottom';
+   bar.style = 'position:absolute;left:0;right:0;bottom:0;height:60px';
+   bar.innerHTML = '<div class="ytp-progress-bar-container" style="height:5px;background:#903"> </div>';
+   player.prepend(bar);
+   const root = player.querySelector('[data-wupage-video]').shadowRoot;
+   root.querySelector('.source span').textContent = 'A caption';
+   root.querySelector('.translation span').textContent = '字幕預覽';
+   root.querySelector('.captions').hidden = false;
+   window.dispatchEvent(new Event('resize'));
+ `);
+ const captionBox = `
+   const host = document.querySelector('[data-wupage-video]');
+   const caption = host.shadowRoot.querySelector('.captions').getBoundingClientRect();
+   const player = host.getBoundingClientRect();
+   return {x:caption.left+caption.width/2,y:caption.top+caption.height/2,top:caption.top,bottom:caption.bottom,
+     gap:player.bottom-caption.bottom,playerBottom:player.bottom,playerLeft:player.left,
+     hidden:host.hasAttribute('data-timeline-hidden'),positioned:host.hasAttribute('data-caption-positioned')};
+ `;
+ const raised = await firefox.execute(captionBox);
+ assert.ok(raised.gap >= 70);
+ await firefox.execute(`document.querySelector('#movie_player').classList.add('ytp-autohide');`);
+ const lowered = await waitFor(captionBox, state => state.hidden && state.gap < 25);
+ assert.ok(lowered.gap >= 12 && lowered.bottom > raised.bottom + 30);
+ await firefox.execute(`document.querySelector('#movie_player').classList.remove('ytp-autohide');`);
+ await waitFor(captionBox, state => !state.hidden && Math.abs(state.bottom - raised.bottom) < 2);
+ check('a hidden timeline lowers the captions with a bottom margin and showing it raises them clear of the controls');
+
+ const mouseMove = (x,y) => ({type:'pointerMove',origin:'viewport',duration:50,x:Math.round(x),y:Math.round(y)});
+ const dragCaption = async (from, to) => firefox.command('WebDriver:PerformActions', {actions:[{
+   type:'pointer',id:'shorts-mouse',parameters:{pointerType:'mouse'},actions:[
+     mouseMove(from.x,from.y),{type:'pointerDown',button:0},mouseMove(to.x,to.y),{type:'pointerUp',button:0},
+   ],
+ }]});
+ await dragCaption(raised,{x:raised.x+100,y:raised.y-70});
+ const moved = await waitFor(captionBox, state => state.positioned && state.x > raised.x + 85 && state.y < raised.y - 55);
+ await firefox.execute(`document.querySelector('#movie_player').classList.add('ytp-autohide');`);
+ const manual = await waitFor(captionBox, state => state.hidden);
+ assert.ok(Math.abs(manual.x-moved.x) < 2 && Math.abs(manual.bottom-moved.bottom) < 2);
+ await dragCaption(manual,{x:manual.playerLeft-12,y:manual.playerBottom+25});
+ const clamped = await waitFor(captionBox, state => state.x < manual.x - 30 && state.gap < 25);
+ assert.ok(clamped.x >= manual.playerLeft && clamped.gap >= 12);
+ await firefox.execute(`document.querySelector('#movie_player').classList.remove('ytp-autohide');`);
+ await waitFor(captionBox, state => !state.hidden && state.gap >= 70);
+ check('real pointer dragging moves the bilingual block, keeps it inside the player and avoids the controls');
+
+ const previousId = await firefox.execute(`return document.querySelector('[data-wupage-video]').id;`);
+ await firefox.execute(`history.pushState({},'', '/watch?v=next'); document.dispatchEvent(new Event('yt-navigate-finish'));`);
+ await waitFor(`const host=document.querySelector('[data-wupage-video]');return !!host && host.id !== '${previousId}' && !host.hasAttribute('data-caption-positioned');`);
+ check('the next video starts with the default caption position');
  report.passed=true;
 }catch(error){report.error=String(error);throw error;}
 finally{if(firefox)await firefox.close();await new Promise(r=>server.close(r));await fs.mkdir(output,{recursive:true});await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));}

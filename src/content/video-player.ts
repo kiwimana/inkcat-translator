@@ -58,6 +58,7 @@ export class PlayerSubtitleController {
   private catalogueEpoch = 0;
   private originalModes: Array<{ track: TextTrack; mode: TextTrackMode }> = [];
   private nativeToggled = false;
+  private resumeOnNativeCaptions = false;
   private nativeAttempts = 0;
   private lastNativeAttempt = 0;
   private nativeFullscreenTrack?: TextTrack;
@@ -118,7 +119,15 @@ export class PlayerSubtitleController {
     if (CHATGPT_BUILD && platform?.id === "youtube") {
       this.youtubeControl = new YouTubeAiControl(container, attached => this.view.host.toggleAttribute("data-native-controls", attached),
         toggle => { this.showControls(); this.populateTracks(); this.view.setPanel(toggle ? !this.view.panelOpen : true, this.youtubeControl?.button); },
-        () => this.translateVideoFrame());
+        () => this.translateVideoFrame(), enabled => this.nativeCaptionsChanged(enabled));
+    }
+    if (platform?.id === "youtube") {
+      const observer = new MutationObserver(() => {
+        const hidden = !this.view.host.hasAttribute("data-shorts") && container.classList.contains("ytp-autohide");
+        if (hidden !== this.view.host.hasAttribute("data-timeline-hidden")) this.position();
+      });
+      observer.observe(container, { attributes: true, attributeFilter: ["class"] });
+      this.cleanups.push(() => observer.disconnect());
     }
     this.on(container, "pointermove", () => { this.showControls(); if (this.platform?.id === "youtube" && Date.now() - this.uiLayoutAt > 1000) this.position(true); });
     this.on(container, "pointerenter", () => this.showControls());
@@ -136,7 +145,7 @@ export class PlayerSubtitleController {
       if (!(target instanceof Element) || !event.isTrusted) return;
       if (this.platform?.id === "youtube" && this.uiLayoutFrame === undefined) this.uiLayoutFrame = requestAnimationFrame(() => { this.uiLayoutFrame = undefined; this.position(true); });
       if (target.closest(this.platform?.toggle || ".wupage-no-caption-toggle")) this.nativeToggled = false;
-      if (this.platform?.id === "youtube" && target.closest(".ytp-subtitles-button")?.getAttribute("aria-pressed") === "false") this.stop();
+      if (!CHATGPT_BUILD && this.platform?.id === "youtube" && target.closest(".ytp-subtitles-button")?.getAttribute("aria-pressed") === "false") this.stop();
       if (this.enabled && target.closest("[class*='subtitle'],[class*='caption']")) this.lastCatalogue = 0;
     });
     chrome.storage?.onChanged?.addListener(this.settingsChanged);
@@ -208,6 +217,17 @@ export class PlayerSubtitleController {
     return CHATGPT_BUILD ? preferences.accountAutoSites ?? [] : preferences.enabledSites;
   }
 
+  private nativeCaptionsChanged(enabled: boolean): void {
+    if (this.disposed || mediaKey() !== this.key || this.advertising()) return;
+    if (!enabled && (this.enabled || this.controlStartPending)) {
+      this.nativeToggled = false;
+      this.stop();
+      this.resumeOnNativeCaptions = true;
+    } else if (enabled && this.resumeOnNativeCaptions) {
+      void this.start();
+    }
+  }
+
   private async toggleYouTubeControl(): Promise<void> {
     if (this.enabled || this.controlStartPending) { this.stop(); return; }
     const action = ++this.controlActionVersion;
@@ -222,7 +242,6 @@ export class PlayerSubtitleController {
         if (this.disposed || action !== this.controlActionVersion) return;
         this.settingsSnapshot.receive(settings);
       }
-      this.source = "auto";
       await this.start();
     } catch (error) {
       if (action !== this.controlActionVersion || this.disposed) return;
@@ -234,6 +253,10 @@ export class PlayerSubtitleController {
 
   async start(preferredNativeTrack?: TextTrack): Promise<void> {
     if (this.disposed || !this.video.isConnected) return;
+    this.resumeOnNativeCaptions = false;
+    const sameVideo = mediaKey() === this.key;
+    const resumePageTrack = sameVideo && !!this.loadedPageTrack;
+    if (!sameVideo) this.resetVideoSource();
     // Restoring tracks from the previous session can change the site's selection.
     // Capture the current CC before releasing that session.
     preferredNativeTrack ??= this.chooseNative(this.nativeTracks());
@@ -253,7 +276,7 @@ export class PlayerSubtitleController {
       const pageSource = this.platform?.bridge && !this.source.startsWith("native:") && this.source !== "file";
       // Wait for the catalogue before making any AI request when a human
       // translation may already exist. Explicit native/file sources stay explicit.
-      if (pageSource && this.preferences.preferHumanSubtitles !== false) await this.readPageTrack(epoch);
+      if (pageSource && (this.preferences.preferHumanSubtitles !== false || resumePageTrack)) await this.readPageTrack(epoch);
       if (!this.valid(epoch)) return;
       if (this.imported && this.source === "file") this.useTimeline(() => this.imported?.cues ?? [], settings.sourceLang);
       else if (!this.timeline) {
@@ -322,20 +345,21 @@ export class PlayerSubtitleController {
     const read = this.processed(cues, language, automatic);
     this.timeline = new SubtitleTranslator(() => {
       const value = read(); this.timelineHasCues = cues().length > 0; return value;
-    }, (texts, signal) => requests.translate(texts, signal), () => this.paint(), this.slowAi ? 90 : 15, completed => this.archive.add(completed), this.preferences.preloadMode ?? "half");
+    }, (texts, signal) => requests.translate(texts, signal), () => this.paint(), this.slowAi ? 90 : 15, completed => this.archive.add(completed),
+    this.preferences.preloadMode ?? "half", this.archive.timelineTranslations());
   }
 
   private useRendered(): void {
     this.usingHumanTranslation = false;
     this.view.host.dataset.subtitleTranslation = "ai";
-    this.originalCues = undefined; this.prepareArchive(this.settings!.sourceLang);
+    this.originalCues = undefined; this.prepareArchive(this.settings!.sourceLang, "rendered");
     this.nativeTrack = undefined;
     this.view.host.dataset.subtitleSource = "live";
     this.sourceLanguage = this.settings!.sourceLang;
     if (this.preferences.preloadMode === "deferred") { this.enableRenderedCaptions(); return; }
     this.requests = new VideoRequests(this.settings!, this.sourceLanguage);
     const requests = this.requests;
-    this.live = new LiveSubtitleTranslator((texts, signal) => requests.translate(texts, signal), () => this.paint());
+    this.live = new LiveSubtitleTranslator((texts, signal) => requests.translate(texts, signal), () => this.paint(), this.archive.liveTranslations());
     this.enableRenderedCaptions();
   }
 
@@ -557,11 +581,19 @@ export class PlayerSubtitleController {
   }
 
   private changedVideo(): void {
-    if (mediaKey() !== this.key) { this.archive.clear(); this.originalCues = undefined; this.cancelDownload(); }
+    const switched = mediaKey() !== this.key;
+    if (switched) this.resetVideoSource();
     if (!this.enabled) return;
-    if (CHATGPT_BUILD && mediaKey() !== this.key) { this.stop(); return; }
-    this.imported = undefined; this.source = "auto"; this.suppressUntil = Date.now() + 500;
+    if (CHATGPT_BUILD && switched) { this.stop(); return; }
+    if (!CHATGPT_BUILD) { this.imported = undefined; this.source = "auto"; }
+    this.suppressUntil = Date.now() + 500;
     void this.start();
+  }
+
+  private resetVideoSource(): void {
+    this.archive.clear(); this.originalCues = undefined; this.cancelDownload();
+    this.imported = undefined; this.source = "auto"; this.resumeOnNativeCaptions = false;
+    this.view.resetCaptionPosition();
   }
 
   private readonly settingsChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string): void => {
@@ -633,6 +665,7 @@ export class PlayerSubtitleController {
       if (file.size > MAX_SUBTITLE_FILE_BYTES) throw new Error("字幕文件不能超过 2 MiB。");
       const cues = parseSubtitles(await file.text());
       if (this.disposed || key !== mediaKey()) return;
+      this.archive.clear(); this.cancelDownload();
       this.imported = { name: file.name, cues }; this.source = "file"; this.populateTracks();
       this.view.setPanel(false); this.view.tell(`已载入 ${cues.length} 条字幕`); await this.start();
     } catch (error) { this.view.tell(error instanceof Error ? error.message : String(error)); }
@@ -744,7 +777,8 @@ export class PlayerSubtitleController {
     this.view.host.style.setProperty("--wp-layer-width", `${rect.width / (scaleX || 1)}px`);
     this.view.host.style.setProperty("--wp-layer-height", `${rect.height / (scaleY || 1)}px`);
     this.view.host.hidden = fullscreen === this.video || rect.width < 160 || rect.height < 90;
-    const layoutKey = [rect.left, rect.top, rect.width, rect.height, scaleX, scaleY, shorts, !!fullscreen, location.pathname, location.search].join(":");
+    const controlsHidden = this.platform?.id === "youtube" && !shorts && this.container.classList.contains("ytp-autohide");
+    const layoutKey = [rect.left, rect.top, rect.width, rect.height, scaleX, scaleY, shorts, controlsHidden, !!fullscreen, location.pathname, location.search].join(":");
     if (this.platform?.id === "youtube" && (refreshUi || layoutKey !== this.uiLayoutKey)) {
       this.uiLayoutKey = layoutKey; this.uiLayoutAt = Date.now();
       const scope = shorts ? this.container.closest("ytd-reel-video-renderer") ?? this.container.closest("yt-shorts-player") ?? this.container : this.container;
@@ -754,8 +788,9 @@ export class PlayerSubtitleController {
         boxes(".ytReelPlayerHeaderViewModelHost,.reel-player-header,.ytp-chrome-top"),
         boxes(".ytReelPlayerMetadataViewModelHost,.reel-player-metadata-container,.reel-player-overlay-metadata,.metadata-container"),
         rails,
-        boxes(".ytp-chrome-bottom,.ytp-right-controls", this.container));
+        controlsHidden ? [] : boxes(".ytp-chrome-bottom,.ytp-progress-bar-container,.ytp-right-controls", this.container), controlsHidden);
       this.view.safeArea(area.toolbarTop / (scaleY || 1), area.bottom / (scaleY || 1), area.left, area.right, rails);
+      this.view.host.toggleAttribute("data-timeline-hidden", controlsHidden);
     }
     if (this.view.panelOpen) this.view.positionPanel();
   }
@@ -763,8 +798,8 @@ export class PlayerSubtitleController {
   stop(): void {
     const wasActive = this.enabled || this.controlStartPending;
     ++this.controlActionVersion; this.controlStartPending = false;
-    this.resumeOnReplacement = false; this.enabled = false; this.epoch++; this.clearSession(); this.phase = "idle";
-    this.state(wasActive ? "字幕翻譯已停止。" : ""); this.showControls();
+    this.resumeOnReplacement = false; this.resumeOnNativeCaptions = false; this.enabled = false; this.epoch++; this.clearSession(); this.phase = "idle";
+    this.state(wasActive ? "字幕翻譯已停止，目前影片已完成的譯文會保留在此分頁。" : ""); this.showControls();
   }
 
   private clearSession(restoreNative = true): void {

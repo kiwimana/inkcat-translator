@@ -8,6 +8,11 @@ export interface DesktopAccountStatus {
   bridgeVersion: number;
   launched?: boolean;
 }
+export interface DesktopModelCatalog {
+  models: string[];
+  updatedAt?: number;
+  stale: boolean;
+}
 export const DESKTOP_ACCOUNTS = {
   codex: { name: "ChatGPT 帳號", app: "Codex", models: ["gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna"], login: "codex login", docs: "https://developers.openai.com/codex/cli/reference/" },
   gemini: { name: "Gemini 帳號", app: "Gemini CLI", models: ["auto", "pro", "flash"], login: "gemini → Login with Google", docs: "https://geminicli.com/docs/get-started/authentication/" },
@@ -15,3 +20,8 @@ export const DESKTOP_ACCOUNTS = {
 } as const;
 
 export function desktopEngine(provider: ChatGPTDesktopConfig): DesktopEngine { return provider.engine ?? "codex"; }
+
+export function desktopModelChoices(provider: ChatGPTDesktopConfig, published?: readonly string[]): string[] {
+  const models = published?.length ? published : DESKTOP_ACCOUNTS[desktopEngine(provider)].models;
+  return [...new Set(["", ...models, ...(provider.customModels ?? []), provider.model])];
+}

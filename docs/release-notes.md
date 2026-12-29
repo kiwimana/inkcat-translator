@@ -1,5 +1,8 @@
-# 墨貓翻譯 v1.19.3 · 2026-12-21
+# 墨貓翻譯 v1.19.4 · 2026-12-29
 
-- Chrome 更新器支援 GitHub 從 `wupage-codex-translator` 改名為 `inkcat-translator`。更新查詢使用同一個儲存庫的固定 ID，仍需核對套件來源、版本、SHA-256 與 Chrome 識別碼。
-- 請更新 **Chrome 擴充與 Windows 橋接**。Chrome 擴充的自動更新不會替換橋接程式。將新版橋接 ZIP 解壓縮後，依 [Chrome 安裝及更新說明](https://github.com/kiwimana/inkcat-translator#chrome-安裝windows) 重新執行安裝程式，並指定目前使用的 Chrome 擴充資料夾。沿用原有擴充就能保留設定。
-- Firefox 下載區的 v1.19.3 ZIP 供開發測試。正式版請繼續使用 [Mozilla 簽署的 v1.19.2 XPI](https://github.com/kiwimana/inkcat-translator/releases/download/v1.19.2/wupage-codex-1.19.2-firefox-signed.xpi)，其原生更新網址沿用原設定。
+- YouTube 加入字幕拖曳。原文與譯文一起移動，換片回到預設位置。
+- 長影片時間軸收起時，字幕平滑下移並保留底部留白。時間軸出現時，靠下的字幕會往上避開控制列。
+- 關閉 YouTube CC 或停止 AI 字幕時，保留目前影片已完成的譯文。重開後續譯剩餘段落，換片或關閉分頁會清除暫存。
+- Codex、Gemini CLI 和 Claude Code 模型選單會自動同步官方公開清單。設定頁可手動重新整理，已選和自訂的模型會保留。
+
+Chrome 可下載 `chrome.zip`。Firefox 的 `firefox.zip` 供開發測試，Mozilla 簽署狀態與正式安裝入口請查看 [Firefox 正式版說明](https://github.com/kiwimana/inkcat-translator/blob/codex-firefox/docs/firefox-signed-release.md)。

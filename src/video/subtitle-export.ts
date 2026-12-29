@@ -91,6 +91,9 @@ export class SubtitleArchive {
   timelineTranslations(): Map<string, string> {
     return new Map([...this.records].filter(([key]) => key.startsWith("cue:")).map(([, cue]) => [cue.text, cue.translation]));
   }
+  liveTranslations(): Map<string, string> {
+    return new Map([...this.records].filter(([key]) => key.startsWith("live:")).map(([, cue]) => [cue.text, cue.translation]));
+  }
 }
 
 export function serializeSubtitles(cues: SubtitleCue[], format: SubtitleExportFormat): string {

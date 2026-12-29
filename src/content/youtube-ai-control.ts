@@ -7,6 +7,8 @@ export class YouTubeAiControl {
   readonly frameButton?: HTMLButtonElement;
   private readonly style = document.createElement("style");
   private readonly observer: MutationObserver;
+  private readonly captionObserver: MutationObserver;
+  private captionButton?: HTMLElement;
   private disposed = false;
   private controls?: HTMLElement;
   private settingsButton?: Element;
@@ -15,7 +17,8 @@ export class YouTubeAiControl {
   // A DOM event also reaches an older copy of the module after reinjection.
   private readonly superseded = () => this.dispose();
 
-  constructor(private player: HTMLElement, private attached: (value: boolean) => void, openSettings: (toggle?: boolean) => void, translateFrame?: () => void) {
+  constructor(private player: HTMLElement, private attached: (value: boolean) => void, openSettings: (toggle?: boolean) => void,
+    translateFrame?: () => void, private nativeCaptionChanged?: (enabled: boolean) => void) {
     player.dispatchEvent(new Event("wupage-ai-cc-takeover"));
     player.addEventListener("wupage-ai-cc-takeover", this.superseded);
     player.querySelectorAll('.wupage-ai-cc-button,.wupage-video-ocr-button,style[data-wupage-video-style="youtube-control"]').forEach(node => node.remove());
@@ -78,8 +81,17 @@ export class YouTubeAiControl {
       ${videoBusyStyles}
     `;
     player.append(this.style);
+    this.captionObserver = new MutationObserver(([change]) => {
+      const value = this.captionButton?.getAttribute("aria-pressed");
+      if ((change?.oldValue === "true" || change?.oldValue === "false") && value !== change.oldValue
+        && (value === "true" || value === "false")) this.nativeCaptionChanged?.(value === "true");
+    });
     this.observer = new MutationObserver(records => {
-      if (this.disposed || this.shorts) return;
+      if (this.disposed) return;
+      if (this.nativeCaptionChanged && !this.captionButton?.isConnected && (this.captionButton
+        || records.some(record => [...record.addedNodes].some(node => node instanceof Element
+          && (node.matches(".ytp-subtitles-button") || node.querySelector(".ytp-subtitles-button")))))) this.watchNativeCaptions();
+      if (this.shorts) return;
       if (!this.controls?.isConnected || this.button.parentElement !== (this.settingsButton?.parentElement ?? this.controls)
         || this.frameButton && this.button.nextElementSibling !== this.frameButton
         || this.style.parentElement !== this.player || records.some(record => this.controls!.contains(record.target)
@@ -87,8 +99,17 @@ export class YouTubeAiControl {
             && (node.matches('.wupage-ai-cc-button,.wupage-video-ocr-button,.ytp-settings-button') || !!node.querySelector('.wupage-ai-cc-button,.wupage-video-ocr-button,.ytp-settings-button'))))) this.mount();
     });
     this.observer.observe(player, { childList: true, subtree: true });
+    this.watchNativeCaptions();
     this.update(false, false, "");
     this.mount();
+  }
+
+  private watchNativeCaptions(): void {
+    if (!this.nativeCaptionChanged) return;
+    this.captionObserver.disconnect();
+    this.captionButton = this.player.querySelector<HTMLElement>(".ytp-subtitles-button") ?? undefined;
+    if (this.captionButton) this.captionObserver.observe(this.captionButton,
+      { attributes: true, attributeFilter: ["aria-pressed"], attributeOldValue: true });
   }
 
   private mount(): void {
@@ -151,7 +172,7 @@ export class YouTubeAiControl {
 
   dispose(): void {
     if (this.disposed) return;
-    this.disposed = true; this.observer.disconnect(); this.player.removeEventListener("wupage-ai-cc-takeover", this.superseded);
+    this.disposed = true; this.observer.disconnect(); this.captionObserver.disconnect(); this.player.removeEventListener("wupage-ai-cc-takeover", this.superseded);
     this.button.remove(); this.frameButton?.remove(); this.style.remove(); this.setAttached(false);
   }
 }

@@ -1,6 +1,6 @@
 import { BUILT_IN_PROVIDER_IDS, DEFAULT_SETTINGS } from "../shared/defaults";
 import { CHATGPT_BUILD } from "../shared/chatgpt-build";
-import { DESKTOP_ACCOUNTS, desktopEngine, type DesktopAccountStatus } from "../shared/desktop-account";
+import { DESKTOP_ACCOUNTS, desktopEngine, desktopModelChoices, type DesktopAccountStatus, type DesktopEngine, type DesktopModelCatalog } from "../shared/desktop-account";
 import { normalizeFrameTranslation } from "../shared/frame-session";
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES } from "../shared/languages";
 import { TRANSLATION_DISPLAY_MODES } from "../shared/display-modes";
@@ -82,6 +82,7 @@ const autoTranslationControls = setupAutoTranslationControls(
 const frameTranslationEnabled = query<HTMLInputElement>("#frameTranslationEnabled");
 const frameTranslationExcluded = query<HTMLTextAreaElement>("#frameTranslationExcluded");
 const glossaryRows = query<HTMLTextAreaElement>("#glossaryRows");
+const desktopCatalogs = new Map<DesktopEngine, readonly string[]>();
 
 const LLM_MODEL_OPTIONS = [
   "gpt-4o-mini",
@@ -361,17 +362,42 @@ function renderProviderForm(): void {
     const engine = desktopEngine(provider), account = DESKTOP_ACCOUNTS[engine];
     setProviderFormMarkup(provider, `<div class="grid"><label>顯示名稱 <input data-field="label" type="text" value="${escapeAttr(provider.label)}" /></label></div>
       ${renderModelControl(provider)}
+      <div class="desktop-model-catalog">
+        <button type="button" class="secondary" data-action="refresh-desktop-models">重新整理模型</button>
+        <span class="hint" data-role="desktop-model-status" role="status"></span>
+      </div>
       <div class="desktop-account-link">
         <p data-role="desktop-account-status" role="status">尚未偵測 · 帳號未驗證</p>
         <button type="button" data-action="desktop-detect">偵測本機工具</button>
         <button type="button" data-action="desktop-connect" disabled>連結帳號（開啟登入）</button>
       </div>
       <p>使用本機 ${account.app} 已登入的帳號，不需 API 金鑰。先更新橋接程式，並完成登入：<code>${account.login}</code>。桌面聊天程式的登入不一定與此工具共用。</p>
-      <p>「自動」使用工具預設模型；可選預設模型或按「＋」輸入完整模型名稱。實際可用模型與用量依你的帳號方案；指定模型失敗會顯示錯誤，不會切換其他服務。</p>
+      <p>「自動」使用工具預設模型。這裡會同步官方公開清單，也可按「＋」輸入模型名稱。實際支援的模型依帳號方案與本機工具版本而定。</p>
       <p>只有按下翻譯才傳送文字，停止後取消工作。${engine === "gemini" ? "使用獨立臨時工作目錄，工作結束後清理該次本機紀錄。" : "不保存此次本機對話紀錄。"}不保存永久譯文快取；服務端留存依各服務政策。</p>`);
     const detect = providerForm.querySelector<HTMLButtonElement>("[data-action='desktop-detect']")!;
     const connect = providerForm.querySelector<HTMLButtonElement>("[data-action='desktop-connect']")!;
     const state = providerForm.querySelector<HTMLElement>("[data-role='desktop-account-status']")!;
+    const refreshModels = providerForm.querySelector<HTMLButtonElement>("[data-action='refresh-desktop-models']")!;
+    const modelStatus = providerForm.querySelector<HTMLElement>("[data-role='desktop-model-status']")!;
+    const modelSelect = providerForm.querySelector<HTMLSelectElement>("#providerModel")!;
+    const syncModels = async (refresh = false) => {
+      refreshModels.disabled = true;
+      modelStatus.textContent = "正在確認官方模型清單…";
+      try {
+        const catalog = await sendRuntimeMessage<DesktopModelCatalog>({ type: "DESKTOP_MODEL_CATALOG", engine, refresh });
+        if (version !== providerFormVersion) return;
+        desktopCatalogs.set(engine, catalog.models);
+        modelSelect.innerHTML = renderOptions(desktopModelChoices(provider, catalog.models), modelSelect.value, "自動（工具預設）");
+        modelStatus.textContent = !catalog.stale ? "官方模型清單已同步"
+          : catalog.models.length ? "暫時無法同步，顯示上次取得的清單" : "暫時無法同步，顯示內建模型";
+      } catch {
+        if (version === providerFormVersion) modelStatus.textContent = "暫時無法同步，保留目前清單";
+      } finally {
+        if (version === providerFormVersion) refreshModels.disabled = false;
+      }
+    };
+    refreshModels.addEventListener("click", () => { void syncModels(true); });
+    void syncModels();
     const act = async (connecting: boolean) => {
       detect.disabled = true; connect.disabled = true;
       state.textContent = connecting ? "正在開啟登入工具…" : "正在偵測本機安裝（不登入、不送出翻譯）…";
@@ -624,7 +650,10 @@ function updateUsageScheduling(): void {
 type ModelProvider = Extract<ProviderConfig, { model: string }>;
 
 function modelPresets(provider: ModelProvider): string[] {
-  if (provider.type === "chatgpt-desktop") return ["", ...DESKTOP_ACCOUNTS[desktopEngine(provider)].models];
+  if (provider.type === "chatgpt-desktop") {
+    const engine = desktopEngine(provider), models = desktopCatalogs.get(engine);
+    return ["", ...(models?.length ? models : DESKTOP_ACCOUNTS[engine].models)];
+  }
   if (provider.type === "deepseek") return DEEPSEEK_MODEL_OPTIONS;
   if (provider.type === "zhipu-glm") return ZHIPU_MODEL_OPTIONS;
   return provider.type === "openai-compatible" ? LLM_MODEL_OPTIONS : [];

@@ -104,8 +104,16 @@ export class SubtitleTranslator {
     private readonly changed: () => void,
     private readonly lookaheadSeconds = 15,
     private readonly completed?: (cues: Array<SubtitleCue & { translation: string }>) => void,
-    private preloadMode?: SubtitlePreloadMode
-  ) {}
+    private preloadMode?: SubtitlePreloadMode,
+    previous?: ReadonlyMap<string, string>
+  ) {
+    for (const [text, translation] of previous ?? []) {
+      const size = text.length + translation.length;
+      if (this.cache.size >= MAX_CUES || this.cacheCharacters + size > 4 * 1024 * 1024) break;
+      this.cache.set(text, translation);
+      this.cacheCharacters += size;
+    }
+  }
 
   update(time: number): void {
     if (this.disposed) return;

@@ -901,6 +901,14 @@ button.auto-translation-help-trigger:focus-visible { outline: 2px solid var(--wp
   white-space: nowrap;
 }
 
+.desktop-model-catalog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block: 8px;
+}
+
 [data-role="provider-test-status"][hidden] {
   display: none;
 }

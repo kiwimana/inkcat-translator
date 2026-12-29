@@ -16,6 +16,10 @@ describe("responsive subtitle placement", () => {
   it("keeps long-video subtitles above the native progress/control area", () => {
     expect(subtitleInsets(box(20, 20, 900, 506), false, [], [], [], [box(20, 456, 900, 70)]).bottom).toBe(82);
   });
+  it("leaves a small gap when YouTube visually hides a still-mounted timeline", () => {
+    const player = box(20, 20, 900, 506), timeline = box(20, 456, 900, 70);
+    expect(subtitleInsets(player, false, [], [], [], [timeline], true).bottom).toBeCloseTo(15.18);
+  });
   it("scales the default safe space for very small players", () => {
     expect(subtitleInsets(box(0, 0, 180, 160), true, [], [], [], []).bottom).toBeCloseTo(51.2);
   });

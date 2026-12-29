@@ -103,6 +103,15 @@ const styles = `
   :host([data-menu-control]) .mark svg { width:18px; height:18px; }
   :host([data-menu-control][data-enabled]) .toolbar { color:#decfff; border-color:#c4adff77; }
   :host([data-shorts]) .captions { bottom:max(var(--wp-video-bottom,8%),var(--wp-caption-safe-bottom,112px)); padding:9px 13px; border-radius:10px; }
+  :host([data-draggable-captions]) .captions { pointer-events:auto; cursor:grab; user-select:none; touch-action:none; }
+  :host([data-timeline-hidden]) .captions { bottom:max(calc(var(--wp-video-bottom,8%) - 5%),var(--wp-caption-safe-bottom,20px)); transition:bottom .18s ease-out; }
+  :host([data-caption-positioned]) .captions {
+    --wp-caption-upper-limit: max(0px,calc(100% - var(--wp-caption-height) - 8px));
+    left:clamp(calc(var(--wp-caption-left-inset,5%) + var(--wp-caption-half-width)),var(--wp-caption-drag-x),calc(100% - var(--wp-caption-right-inset,5%) - var(--wp-caption-half-width)));
+    bottom:clamp(min(var(--wp-caption-safe-bottom,64px),var(--wp-caption-upper-limit)),var(--wp-caption-drag-bottom),var(--wp-caption-upper-limit));
+  }
+  :host([data-caption-dragging]) .captions { cursor:grabbing; transition:none; }
+  @media (prefers-reduced-motion: reduce) { :host([data-timeline-hidden]) .captions { transition:none; } }
   .panel { width:min(288px,calc(100vw - 24px)); padding:16px; border-radius:14px; background:#171717fa; border-color:#ffffff20; font-size:13px; box-shadow:0 12px 40px #0007; scrollbar-width:thin; scrollbar-color:#626262 transparent; }
   .panel[data-page="settings"],.panel[data-page="download"] { width:min(352px,calc(100vw - 24px)); }
   .panel header { top:-16px; padding-top:3px; margin-bottom:4px; background:#171717; }
@@ -167,6 +176,8 @@ export class VideoView {
   private panelAnchor?: HTMLElement;
   private panelPlacementKey?: string;
   private panelObserver?: ResizeObserver;
+  private captionObserver?: ResizeObserver;
+  private captionDrag?: { pointer: number; player: VideoBox; startX: number; startY: number; center: number; bottom: number };
   private cleanups: Array<() => void> = [];
   private captionInsets = { left: 5, right: 5 };
   private menuBounds?: VideoBox;
@@ -238,6 +249,15 @@ export class VideoView {
       </section><div class="notice" role="status" hidden></div>`;
     const query = <T extends Element>(selector: string) => this.root.querySelector<T>(selector)!;
     this.panel = query(".panel"); this.toggle = query(".toggle"); this.label = query(".label"); this.caption = query(".captions");
+    if (label === "youtube") {
+      this.host.setAttribute("data-draggable-captions", "");
+      this.on(this.caption, "pointerdown", event => this.startCaptionDrag(event as PointerEvent));
+      this.on(this.caption, "pointermove", event => this.moveCaption(event as PointerEvent));
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) this.on(this.caption, type, event => {
+        if ((event as PointerEvent).pointerId === this.captionDrag?.pointer) this.finishCaptionDrag();
+      });
+      this.on(this.caption, "dblclick", event => event.stopPropagation());
+    }
     this.source = query(".source span"); this.translation = query(".translation span"); this.status = query(".status"); this.notice = query(".notice:not(.frame-status)"); this.retry = query(".retry");
     const target = query<HTMLSelectElement>(".target");
     for (const size of SUBTITLE_FONT_SIZES) { query<HTMLSelectElement>(".font").add(new Option(`${size} px`, String(size))); query<HTMLSelectElement>(".quick-font").add(new Option(`${size} px`, String(size))); query<HTMLSelectElement>(".source-font").add(new Option(`${size} px`, String(size))); }
@@ -282,7 +302,10 @@ export class VideoView {
       });
       this.on(input, "change", () => actions.preferences({ [key]: Number(input.value) }));
     }
-    this.on(query(".reset-style"), "click", () => actions.preferences({ fontSize: 26, sourceFontSize: undefined, showOriginal: true, subtitleOrder: "original-first", fontFamily: "system", fontWeight: "bold", sourceColor: "#ffffff", translationColor: "#ffffff", background: "soft", backgroundLayout: "shared", backgroundOpacity: 88, bottomOffset: 8 }));
+    this.on(query(".reset-style"), "click", () => {
+      this.resetCaptionPosition();
+      actions.preferences({ fontSize: 26, sourceFontSize: undefined, showOriginal: true, subtitleOrder: "original-first", fontFamily: "system", fontWeight: "bold", sourceColor: "#ffffff", translationColor: "#ffffff", background: "soft", backgroundLayout: "shared", backgroundOpacity: 88, bottomOffset: 8 });
+    });
     const original = query<HTMLInputElement>(".original"); this.on(original, "change", () => actions.preferences({ showOriginal: original.checked }));
     for (const [selector, key] of [[".prefer-human", "preferHumanSubtitles"], [".optimize-sentences", "optimizeSentences"], [".dialogue-only", "dialogueOnly"]] as const) {
       const input = query<HTMLInputElement>(selector); this.on(input, "change", () => actions.preferences({ [key]: input.checked }));
@@ -378,8 +401,9 @@ export class VideoView {
     const fallback = anchor === this.toggle, fullscreen = !!document.fullscreenElement;
     // Progress text and YouTube's auto-hiding controls change independently of the player.
     // Keep the open menu's origin until the player, viewport or menu page changes.
+    const rails = shorts ? this.nativeAvoid.flatMap(rect => [rect.left, rect.top, rect.right, rect.bottom].map(Math.round)) : [];
     const key = [this.panel.dataset.page, shorts, fullscreen, fallback,
-      player.left, player.top, player.width, player.height, viewport.left, viewport.top, viewport.width, viewport.height].join(":");
+      player.left, player.top, player.width, player.height, viewport.left, viewport.top, viewport.width, viewport.height, ...rails].join(":");
     if (key === this.panelPlacementKey) return;
     const button = anchor.getBoundingClientRect();
     if (button.width > 0 && (button.bottom < viewport.top || button.top > viewport.bottom || button.right < viewport.left || button.left > viewport.right)) { this.setPanel(false); return; }
@@ -410,10 +434,63 @@ export class VideoView {
 
   private css(name: string, value: string): void { if (this.host.style.getPropertyValue(name) !== value) this.host.style.setProperty(name, value); }
 
+  private startCaptionDrag(event: PointerEvent): void {
+    if (event.button !== 0 || !event.isPrimary || this.captionDrag || this.caption.hidden) return;
+    const player = this.host.getBoundingClientRect(), caption = this.caption.getBoundingClientRect();
+    if (!player.width || !player.height) return;
+    event.preventDefault(); event.stopPropagation();
+    this.caption.setPointerCapture(event.pointerId);
+    this.captionDrag = { pointer: event.pointerId, player, startX: event.clientX, startY: event.clientY,
+      center: caption.left + caption.width / 2 - player.left, bottom: player.bottom - caption.bottom };
+    this.host.setAttribute("data-caption-dragging", "");
+  }
+
+  private moveCaption(event: PointerEvent): void {
+    const drag = this.captionDrag;
+    if (!drag || event.pointerId !== drag.pointer) return;
+    event.stopPropagation();
+    const x = event.clientX - drag.startX, y = event.clientY - drag.startY;
+    if (!this.host.hasAttribute("data-caption-positioned") && Math.hypot(x, y) < 3) return;
+    const percent = (pixels: number, size: number) => `${Math.max(0, Math.min(100, pixels / size * 100))}%`;
+    this.css("--wp-caption-drag-x", percent(drag.center + x, drag.player.width));
+    this.css("--wp-caption-drag-bottom", percent(drag.bottom - y, drag.player.height));
+    if (!this.host.hasAttribute("data-caption-positioned")) {
+      this.measureCaption();
+      this.host.setAttribute("data-caption-positioned", "");
+      this.positionCaptions();
+      if (typeof ResizeObserver !== "undefined") {
+        this.captionObserver ??= new ResizeObserver(() => this.measureCaption());
+        this.captionObserver.observe(this.caption);
+      }
+    }
+  }
+
+  private measureCaption(): void {
+    if (this.caption.hidden) return;
+    this.css("--wp-caption-half-width", `${this.caption.offsetWidth / 2}px`);
+    this.css("--wp-caption-height", `${this.caption.offsetHeight}px`);
+  }
+
+  private finishCaptionDrag(): void {
+    const pointer = this.captionDrag?.pointer;
+    this.captionDrag = undefined;
+    this.host.removeAttribute("data-caption-dragging");
+    if (pointer !== undefined && this.caption.hasPointerCapture(pointer)) this.caption.releasePointerCapture(pointer);
+  }
+
+  resetCaptionPosition(): void {
+    this.finishCaptionDrag();
+    if (!this.host.hasAttribute("data-caption-positioned")) return;
+    this.host.removeAttribute("data-caption-positioned");
+    this.captionObserver?.disconnect();
+    this.positionCaptions();
+  }
+
   private positionCaptions(): void {
     const { left, right } = this.captionInsets;
+    this.css("--wp-caption-left-inset", `${left}%`); this.css("--wp-caption-right-inset", `${right}%`);
     let center = (left + 100 - right) / 2, width = 100 - left - right;
-    if (this.panelOpen && this.menuBounds && !this.caption.hidden) {
+    if (this.panelOpen && this.menuBounds && !this.caption.hidden && !this.host.hasAttribute("data-caption-positioned")) {
       const player = this.host.getBoundingClientRect(), caption = this.caption.getBoundingClientRect();
       const reading = { top: caption.top, bottom: caption.bottom, height: caption.height,
         left: player.left + player.width * left / 100, right: player.right - player.width * right / 100, width: player.width * width / 100 };
@@ -515,6 +592,7 @@ export class VideoView {
     this.setText(this.source, preferences.showOriginal && source !== translation ? source : "");
     this.setText(this.translation, translation);
     this.caption.hidden = !translation;
+    if (!translation && this.captionDrag) this.finishCaptionDrag();
     if (changed && this.panelOpen) this.positionCaptions();
   }
 
@@ -542,5 +620,5 @@ export class VideoView {
   }
 
   private setText(element: Element, value: string): void { if (element.textContent !== value) element.textContent = value; }
-  dispose(): void { this.setPanel(false); clearTimeout(this.noticeTimer); for (const cleanup of this.cleanups) cleanup(); this.cleanups = []; this.host.remove(); }
+  dispose(): void { this.finishCaptionDrag(); this.captionObserver?.disconnect(); this.setPanel(false); clearTimeout(this.noticeTimer); for (const cleanup of this.cleanups) cleanup(); this.cleanups = []; this.host.remove(); }
 }

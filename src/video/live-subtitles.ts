@@ -38,8 +38,10 @@ export class LiveSubtitleTranslator {
   private carryMs = CARRY_MS;
   error = "";
 
-  constructor(private translate: (texts: string[], signal?: AbortSignal) => Promise<string[]>, private changed: () => void) {}
-  get pending(): boolean { return !this.disposed && !this.error && (this.busy || !!this.text && !this.cache.has(this.text)); }
+  constructor(private translate: (texts: string[], signal?: AbortSignal) => Promise<string[]>, private changed: () => void,
+    private readonly previous?: ReadonlyMap<string, string>) {}
+  private translation(text: string): string | undefined { return this.cache.get(text) ?? this.previous?.get(text); }
+  get pending(): boolean { return !this.disposed && !this.error && (this.busy || !!this.text && !this.translation(this.text)); }
   current(): { source: string; translation: string } {
     if (this.shown && (this.shown.source === this.text || Date.now() < this.carryUntil)) return this.shown;
     return { source: this.text, translation: "" };
@@ -58,7 +60,7 @@ export class LiveSubtitleTranslator {
     } else {
       const continuation = continues(previous || this.shown?.source || "", value);
       if (!continuation) { this.revision++; this.shown = undefined; this.carryUntil = 0; this.stableAt = now; this.controller?.abort(); }
-      const cached = this.cache.get(value);
+      const cached = this.translation(value);
       if (cached) { this.shown = { source: value, translation: cached }; this.carryUntil = 0; }
       else if (this.shown && continuation) {
         if (!previous || !this.carryUntil) this.carryUntil = now + this.carryMs;
@@ -80,14 +82,14 @@ export class LiveSubtitleTranslator {
 
   private schedule(): void {
     clearTimeout(this.timer);
-    if (this.disposed || this.error || !this.text || this.cache.has(this.text)) return;
+    if (this.disposed || this.error || !this.text || this.translation(this.text)) return;
     const now = Date.now();
     const delay = Math.max(0, Math.min(SETTLE_MS - (now - this.lastChanged), ROLLING_MS - (now - this.stableAt)));
     this.timer = setTimeout(() => { void this.pump(); }, delay);
   }
 
   private async pump(): Promise<void> {
-    if (this.disposed || this.busy || this.error || !this.text || this.cache.has(this.text)) return;
+    if (this.disposed || this.busy || this.error || !this.text || this.translation(this.text)) return;
     const text = this.text, started = Date.now(), revision = this.revision;
     this.busy = true; this.stableAt = started;
     const controller = new AbortController(); this.controller = controller;

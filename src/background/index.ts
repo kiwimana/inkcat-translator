@@ -20,6 +20,7 @@ import type { FrameSessionRequest } from "../shared/frame-session";
 import { readParagraphMode } from "../shared/paragraph-mode";
 import { saveParagraphMode } from "./paragraph-mode";
 import { desktopAccountAction } from "./chatgpt-desktop";
+import { getDesktopModelCatalog } from "./desktop-model-catalog";
 import { initExtensionUpdates, updateStatus, checkUpdates, configureUpdates, installUpdate } from "./extension-update";
 import { CHATGPT_BUILD } from "../shared/chatgpt-build";
 import { handleVocabularyRequest } from "./vocabulary";
@@ -181,6 +182,15 @@ async function handleMessage(request: RuntimeRequest, sender: chrome.runtime.Mes
         ...(sender.tab?.id !== undefined ? { frames: await frameSessions.diagnostics(sender.tab.id) } : {}) };
     case "CLEAR_CACHE":
       return clearTranslationCache();
+    case "DESKTOP_MODEL_CATALOG": {
+      const page = sender.url?.split(/[?#]/u)[0];
+      if (!CHATGPT_BUILD || sender.id !== chrome.runtime.id
+        || (page !== chrome.runtime.getURL("options.html") && page !== chrome.runtime.getURL("popup.html"))) {
+        throw new Error("請從擴充介面查看模型清單。");
+      }
+      if (!["codex", "gemini", "claude"].includes(request.engine)) throw new Error("不支援的帳號服務。");
+      return getDesktopModelCatalog(request.engine, request.refresh === true);
+    }
     case "DESKTOP_ACCOUNT_STATUS":
     case "CONNECT_DESKTOP_ACCOUNT": {
       if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/u)[0] !== chrome.runtime.getURL("options.html")) throw new Error("請從擴充設定頁偵測或連結本機工具。");

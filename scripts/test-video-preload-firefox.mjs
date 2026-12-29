@@ -31,7 +31,11 @@ try{
  const api=async(script)=>{await firefox.command('WebDriver:SwitchToWindow',{handle:control});const raw=await firefox.executeAsync(`const done=arguments[arguments.length-1],chrome=window.wrappedJSObject.chrome;(async()=>{${script}})().then(v=>done(JSON.stringify({value:v})),e=>done(JSON.stringify({error:String(e)})));`);const r=JSON.parse(raw);if(r.error)throw Error(r.error);return r.value};
  await api(`const s=(await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data;s.activeProviderId='http-template';s.videoTranslation={enabled:true,showOriginal:true,fontSize:22,background:'soft',preferredSource:'auto',enabledSites:[],preloadMode:'half'};Object.assign(s.providers.find(p=>p.id==='http-template'),{url:'${origin}',bodyTemplate:'{"texts":{{json texts}}}',responsePath:'translations'});await chrome.runtime.sendMessage({type:'SAVE_SETTINGS',settings:s});`);
  const tab=await firefox.command('WebDriver:NewWindow',{type:'tab'}),page=(tab.value??tab).handle;const select=()=>firefox.command('WebDriver:SwitchToWindow',{handle:page});await select();
- await firefox.command('WebDriver:Navigate',{url:origin});await waitFor(()=>firefox.execute(`return window.wrappedJSObject.fixtureReady&&!!document.querySelector('[data-wupage-video]')`));assert.equal(requests,0);
+ const loadFixture=async scenario=>{
+  await select();await firefox.command('WebDriver:Navigate',{url:`${origin}/?scenario=${scenario}`});
+  await waitFor(()=>firefox.execute(`return window.wrappedJSObject.fixtureReady&&!!document.querySelector('[data-wupage-video]')`));
+ };
+ await loadFixture('half');assert.equal(requests,0);
  const paused=()=>firefox.execute(`return document.querySelector('video').paused`),toggle=()=>firefox.execute(`document.querySelector('[data-wupage-video]').shadowRoot.querySelector('.session').click()`);
  await toggle();await waitFor(()=>pending.length);assert.equal(await paused(),true);
  complete();await waitFor(()=>pending.length);assert.equal(await paused(),true);
@@ -53,13 +57,18 @@ try{
  check('the open menu and its buttons stay in place as the toolbar moves and the waiting timer clears');
  assert.equal(await firefox.execute(`return window.wrappedJSObject.pauseEvents`),1);assert.equal(requests,4);
  check('all 80 captions finish without further playback events or repeated pauses');
- await toggle();await api(`const s=(await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data;s.videoTranslation.preloadMode='full';await chrome.runtime.sendMessage({type:'SAVE_SETTINGS',settings:s});`);await select();await toggle();
+ await toggle();await toggle();
+ await waitFor(()=>firefox.execute(`return document.querySelector('[data-wupage-video]').shadowRoot.querySelector('progress').value===80`));
+ await waitFor(()=>firefox.execute(`return document.querySelector('[data-wupage-video]').shadowRoot.querySelector('.translation span').textContent.startsWith('譯文：')`));
+ assert.equal(requests,4);
+ check('stopping and reopening subtitles restores completed captions without requesting them again');
+ await toggle();await api(`const s=(await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data;s.videoTranslation.preloadMode='full';await chrome.runtime.sendMessage({type:'SAVE_SETTINGS',settings:s});`);await loadFixture('full');await toggle();
  for(let i=0;i<4;i++){await waitFor(()=>pending.length);assert.equal(await paused(),true);complete();}
  await waitFor(paused,v=>!v);assert.equal(requests,8);
  check('full mode keeps real playback paused through every batch and resumes only when the entire timeline is ready');
  await toggle();
  for(const mode of ['stream','deferred']){
-  await api(`const s=(await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data;s.videoTranslation.preloadMode='${mode}';await chrome.runtime.sendMessage({type:'SAVE_SETTINGS',settings:s});`);await select();
+  await api(`const s=(await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data;s.videoTranslation.preloadMode='${mode}';await chrome.runtime.sendMessage({type:'SAVE_SETTINGS',settings:s});`);await loadFixture(mode);
   const pauses=await firefox.execute(`return window.wrappedJSObject.pauseEvents`);
   await toggle();await waitFor(()=>pending.length);assert.equal(await paused(),false);
   for(let i=0;i<4;i++){
@@ -77,7 +86,7 @@ try{
   check(mode==='stream'?'stream mode never pauses and displays matching translations as they arrive':'deferred mode never pauses, hides partial translations, then applies complete captions at the current playback position');
   await toggle();
  }
- await api(`const s=(await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data;s.videoTranslation.preloadMode='half';await chrome.runtime.sendMessage({type:'SAVE_SETTINGS',settings:s});`);await select();
+ await api(`const s=(await chrome.runtime.sendMessage({type:'GET_SETTINGS'})).data;s.videoTranslation.preloadMode='half';await chrome.runtime.sendMessage({type:'SAVE_SETTINGS',settings:s});`);await loadFixture('timeout');
  await toggle();await waitFor(()=>pending.length);const timeoutPrefix=new Set(pending[0].texts);complete();await waitFor(()=>pending.length);
  const timedOut=pending.shift();
  await waitFor(()=>firefox.execute(`return document.querySelector('[data-wupage-video]').shadowRoot.querySelector('.preparation-label').textContent.includes('自動續譯')`),Boolean,25000);timedOut.response.destroy();
@@ -88,7 +97,7 @@ try{
   await waitFor(()=>firefox.execute(`return document.querySelector('[data-wupage-video]').shadowRoot.querySelector('progress').value>${done}`));
  }
  check('a real background timeout automatically resumes with smaller batches and keeps every completed caption');await toggle();
- await toggle();await waitFor(()=>pending.length);const manualPrefix=new Set(pending[0].texts);complete();await waitFor(()=>pending.length);
+ await loadFixture('manual-retry');await toggle();await waitFor(()=>pending.length);const manualPrefix=new Set(pending[0].texts);complete();await waitFor(()=>pending.length);
  pending.shift().response.writeHead(500).end('Fixture failure');
  await waitFor(()=>firefox.execute(`const r=document.querySelector('[data-wupage-video]').shadowRoot;return !r.querySelector('.continue-subtitles').hidden&&r.querySelector('.preparation-label').textContent.includes('已中斷')`));
  await firefox.execute(`document.querySelector('[data-wupage-video]').shadowRoot.querySelector('.continue-subtitles').click()`);

@@ -24,7 +24,7 @@ import { paragraphClickHint } from "../shared/local-shortcuts";
 import { CHATGPT_BUILD } from "../shared/chatgpt-build";
 import { setupExtensionUpdateUI } from "../shared/extension-update-ui";
 import { GITHUB_URL } from "../shared/extension-update";
-import { DESKTOP_ACCOUNTS, desktopEngine } from "../shared/desktop-account";
+import { desktopEngine, desktopModelChoices, type DesktopEngine, type DesktopModelCatalog } from "../shared/desktop-account";
 
 renderUiIcons();
 setupExtensionUpdateUI(document.querySelector("#extensionUpdateSummary"), true);
@@ -77,6 +77,7 @@ let pageTranslationAvailable = true;
 let settingsReady = false;
 let settingsSave: Promise<unknown> = Promise.resolve();
 const settingsSnapshot = createSettingsSnapshot(() => sendRuntimeMessage<ExtensionSettings>({ type: "GET_SETTINGS" }));
+const desktopCatalogs = new Map<DesktopEngine, readonly string[]>();
 
 void init().catch((error: unknown) => {
   pageTranslationAvailable = false;
@@ -430,15 +431,21 @@ async function togglePageTranslation(): Promise<void> {
   }
 }
 
-function renderDesktopModel(): void {
+function renderDesktopModel(selected?: string): void {
   const config = settings.providers.find(entry => entry.id === settings.activeProviderId);
   const field = query<HTMLElement>("#desktopModelField");
   field.hidden = !CHATGPT_BUILD || config?.type !== "chatgpt-desktop";
   if (field.hidden || config?.type !== "chatgpt-desktop") return;
-  const model = config.model || "";
-  const models = [...new Set(["", ...DESKTOP_ACCOUNTS[desktopEngine(config)].models, ...(config.customModels ?? []), model])];
+  const engine = desktopEngine(config), model = selected ?? config.model;
+  const models = desktopModelChoices({ ...config, model }, desktopCatalogs.get(engine));
   desktopModel.replaceChildren(...models.map(value => new Option(value || "自動（工具預設）", value)));
   desktopModel.value = model;
+  if (desktopCatalogs.has(engine)) return;
+  desktopCatalogs.set(engine, []);
+  void sendRuntimeMessage<DesktopModelCatalog>({ type: "DESKTOP_MODEL_CATALOG", engine }).then(catalog => {
+    desktopCatalogs.set(engine, catalog.models);
+    if (settings.activeProviderId === config.id) renderDesktopModel(desktopModel.value);
+  }).catch(() => { /* Keep the selectable built-in and custom models. */ });
 }
 
 function setButtonBusy(button: HTMLButtonElement | HTMLSelectElement, value: boolean): void {

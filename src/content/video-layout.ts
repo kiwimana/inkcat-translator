@@ -5,10 +5,11 @@ const intersects = (a: VideoBox, b: VideoBox) => a.width > 0 && a.height > 0 && 
   && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 /** Rectangles are viewport pixels; callers convert distances for CSS transforms. */
-export function subtitleInsets(player: VideoBox, shorts: boolean, headers: VideoBox[], metadata: VideoBox[], rails: VideoBox[], controls: VideoBox[]): CaptionInsets {
-  const result = { toolbarTop: shorts ? 64 : 14, bottom: Math.min(shorts ? 112 : 64, player.height * .32), left: 5, right: 5 };
+export function subtitleInsets(player: VideoBox, shorts: boolean, headers: VideoBox[], metadata: VideoBox[], rails: VideoBox[], controls: VideoBox[], controlsHidden = false): CaptionInsets {
+  const restingBottom = Math.min(26, Math.max(14, player.height * .03));
+  const result = { toolbarTop: shorts ? 64 : 14, bottom: Math.min(shorts ? 112 : controlsHidden ? restingBottom : 64, player.height * .32), left: 5, right: 5 };
   if (player.width <= 0 || player.height <= 0) return result;
-  for (const rect of controls) if (intersects(player, rect) && rect.top > player.top + player.height * .6) {
+  for (const rect of controls) if ((!controlsHidden || shorts) && intersects(player, rect) && rect.top > player.top + player.height * .6) {
     result.bottom = Math.max(result.bottom, Math.min(player.height * .45, player.bottom - rect.top + 12));
   }
   if (!shorts) return result;

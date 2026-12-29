@@ -150,6 +150,50 @@ it('downloads original subtitles without translating and keeps completed bilingu
   expect(downloaded[1]).toMatch(/bilingual\.srt$/);
   expect(vi.mocked(sendRuntimeRequest).mock.calls.filter(([r])=>r.type==='TRANSLATE_VIDEO_SUBTITLES')).toHaveLength(calls);
 });
+it('pauses on native CC off and resumes with completed captions and only unfinished requests', async () => {
+  const cues = Array.from({length:32}, (_, i) => ({startTime:i*4,endTime:i*4+3,text:`Caption ${i}`}));
+  Object.assign(english,{cues});
+  settings.videoTranslation = {...settings.videoTranslation!, enabled:true, preloadMode:'stream'};
+  const initial = vi.mocked(sendRuntimeRequest).getMockImplementation()!;
+  const batches: Array<{texts:string[]; resolve:(value:unknown)=>void}> = [];
+  vi.mocked(sendRuntimeRequest).mockImplementation(request => request.type === 'TRANSLATE_VIDEO_SUBTITLES'
+    ? new Promise(resolve => batches.push({texts:request.texts,resolve})) : initial(request));
+  await player.start(); await flush();
+  const first = batches[0].texts;
+  batches[0].resolve({translations:first.map(text => `譯:${text}`),cached:0});
+  await flush();
+  expect(batches).toHaveLength(2);
+  const cc = document.querySelector('.ytp-subtitles-button')!;
+  cc.setAttribute('aria-pressed','false');
+  await flush();
+  expect(player.enabled).toBe(false);
+  expect(player.view.root.querySelector('.translation span')?.textContent).toBe('');
+  batches[1].resolve({translations:batches[1].texts.map(() => '已取消的回應'),cached:0});
+  await flush();
+  expect(batches).toHaveLength(2);
+  cc.setAttribute('aria-pressed','true');
+  await flush();
+  expect(player.enabled).toBe(true);
+  expect(player.view.root.querySelector('.translation span')?.textContent).toBe('譯:Caption 0');
+  expect(batches).toHaveLength(3);
+  expect(batches[2].texts).toEqual(batches[1].texts);
+  expect(batches[2].texts.some(text => first.includes(text))).toBe(false);
+});
+
+it('reuses the current video when the AI toggle is reopened and clears it when the video changes', async () => {
+  const requests = () => vi.mocked(sendRuntimeRequest).mock.calls.filter(([request]) => request.type === 'TRANSLATE_VIDEO_SUBTITLES');
+  sessionClick(); await flush();
+  expect(requests()).toHaveLength(1);
+  player.stop();
+  await player.start(); await flush();
+  expect(requests()).toHaveLength(1);
+  expect(player.view.root.querySelector('.translation span')?.textContent).toBe('日本語の字幕');
+  player.stop();
+  vi.stubGlobal('location',new URL('https://www.youtube.com/watch?v=other-fixture'));
+  video.dispatchEvent(new Event('loadedmetadata'));
+  await player.start(); await flush();
+  expect(requests()).toHaveLength(2);
+});
 it('applies appearance settings to the shared subtitle box without starting another translation',async()=>{
   sessionClick();await flush();
   const calls=vi.mocked(sendRuntimeRequest).mock.calls.filter(([r])=>r.type==='TRANSLATE_VIDEO_SUBTITLES').length;
