@@ -1,8 +1,7 @@
-# 墨貓翻譯 v1.19.4 · 2026-12-29
+# 墨貓翻譯 v1.19.5 · 2026-12-31
 
-- YouTube 加入字幕拖曳。原文與譯文一起移動，換片回到預設位置。
-- 長影片時間軸收起時，字幕平滑下移並保留底部留白。時間軸出現時，靠下的字幕會往上避開控制列。
-- 關閉 YouTube CC 或停止 AI 字幕時，保留目前影片已完成的譯文。重開後續譯剩餘段落，換片或關閉分頁會清除暫存。
-- Codex、Gemini CLI 和 Claude Code 模型選單會自動同步官方公開清單。設定頁可手動重新整理，已選和自訂的模型會保留。
+- 減少 YouTube 頻道頁的背景工作。橫幅與縮圖預覽會略過字幕功能，瀏覽影片列表時也不再定期掃描整頁尋找播放器。
+- 修正部分巢狀播放器會反覆移除、重建彼此的 AI 字幕與 OCR 按鈕，可能導致瀏覽器無法回應的問題。
+- 頻道介紹影片開始播放時顯示控制按鈕，暫停後保留。原有翻譯設定與擴充識別碼維持不變。
 
-Chrome 可下載 `chrome.zip`。Firefox 的 `firefox.zip` 供開發測試，Mozilla 簽署狀態與正式安裝入口請查看 [Firefox 正式版說明](https://github.com/kiwimana/inkcat-translator/blob/codex-firefox/docs/firefox-signed-release.md)。
+Chrome 請選擇檔名以「chrome.zip」結尾的套件。Firefox 的「firefox.zip」供開發測試，已簽署的安裝檔與自動更新進度請見 [Firefox 正式版說明](https://github.com/kiwimana/inkcat-translator/blob/codex-firefox/docs/firefox-signed-release.md)。

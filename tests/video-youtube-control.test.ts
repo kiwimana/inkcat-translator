@@ -406,6 +406,28 @@ it('supersedes an earlier control without observers fighting over the same playe
   player.dispose(); expect(document.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(1);
   replacement.dispose(); expect(document.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(0);
 });
+it('does not repeatedly take over a nested player’s controls when the outer player has no control bar', async()=>{
+  player.dispose();
+  const inner=video.parentElement!, outer=document.createElement('div');
+  outer.className='html5-video-player';
+  document.body.append(outer);outer.append(inner);
+  let edits=0;
+  // Bound the test even if the two observers keep undoing each other's changes.
+  const monitor=new MutationObserver(records=>{
+    edits+=records.filter(r=>r.target===inner.querySelector('.ytp-right-controls')).length;
+    if(edits>20)parent.dispose();
+  });
+  monitor.observe(inner,{childList:true,subtree:true});
+  const parent=new YouTubeAiControl(outer,()=>{},()=>{},()=>{});
+  const child=new YouTubeAiControl(inner,()=>{},()=>{},()=>{});
+  try {
+    await flush();
+    expect(edits).toBeLessThan(6);
+    expect(parent.button.isConnected).toBe(false);
+    expect(child.button.isConnected).toBe(true);
+    expect(child.frameButton?.isConnected).toBe(true);
+  }finally{monitor.disconnect();parent.dispose();child.dispose();}
+});
 it('does not fight a legacy observer left in a tab after an extension update', async()=>{
   player.dispose();
   const container=video.parentElement!, controls=container.querySelector('.ytp-right-controls')!, gear=controls.querySelector('.ytp-settings-button')!;
@@ -442,6 +464,60 @@ it('creates one controller for multiple YouTube video elements sharing a player'
   try {
     for(let i=0;i<3;i++){manager.refresh();await flush();expect(document.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(1);expect(document.querySelectorAll('[data-wupage-video]')).toHaveLength(1);}
     video.remove();manager.refresh();await flush();expect(document.querySelectorAll('.wupage-ai-cc-button')).toHaveLength(1);
+  }finally{manager.dispose();}
+});
+
+it.each(['/@channel','/@channel/videos','/c/name/shorts','/user/name','/channel/UCexample/streams'])(
+  'keeps channel banners and thumbnail previews idle at %s until navigation to a video', async path=>{
+    player.dispose();
+    vi.stubGlobal('location',new URL('https://www.youtube.com'+path));
+    video.parentElement!.id='channel-banner-player';
+    document.body.insertAdjacentHTML('beforeend','<ytd-video-preview><div class="html5-video-player"><video></video></div></ytd-video-preview>');
+    const thumbnail=document.querySelector('ytd-video-preview video')!;
+    vi.spyOn(thumbnail,'getBoundingClientRect').mockReturnValue(new DOMRect(0,0,350,190));
+    const query=vi.spyOn(document,'querySelectorAll');
+    const measure=vi.spyOn(video,'getBoundingClientRect').mockClear();
+    const manager=new VideoSubtitleManager();
+    try {
+      for(let i=0;i<5;i++){
+        document.body.append(document.createElement('yt-lockup-view-model'));
+        for(const v of [video,thumbnail])v.dispatchEvent(new Event('playing'));
+        await vi.advanceTimersByTimeAsync(200);
+      }
+      await vi.advanceTimersByTimeAsync(12500);
+      expect(document.querySelector('[data-wupage-video]')).toBeNull();
+      expect(measure).not.toHaveBeenCalled();
+      expect(query.mock.calls.filter(([selector])=>selector==='*')).toHaveLength(0);
+      expect(manager.open()).toBe(false);
+      vi.stubGlobal('location',new URL('https://www.youtube.com/watch?v=next'));
+      video.parentElement!.id='movie_player';
+      document.dispatchEvent(new Event('yt-navigate-finish'));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(button()).not.toBeNull();
+      expect(frameButton()).not.toBeNull();
+      vi.stubGlobal('location',new URL('https://www.youtube.com'+path));
+      document.dispatchEvent(new Event('yt-navigate-finish'));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(document.querySelector('[data-wupage-video]')).toBeNull();
+    }finally{manager.dispose();}
+  });
+
+it('attaches controls to a playing channel trailer, keeps them on pause, and ignores the channel banner', async()=>{
+  player.dispose();
+  vi.stubGlobal('location',new URL('https://www.youtube.com/@channel'));
+  video.parentElement!.id='c4-player';
+  video.parentElement!.classList.add('html5-video-player');
+  let paused=true;
+  Object.defineProperty(video,'paused',{get:()=>paused});
+  const manager=new VideoSubtitleManager();
+  try {
+    expect(button()).toBeNull();
+    paused=false;video.dispatchEvent(new Event('playing'));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(button()).not.toBeNull();
+    paused=true;manager.refresh();
+    expect(button()).not.toBeNull();
+    expect(vi.mocked(sendRuntimeRequest).mock.calls.some(([r])=>r.type==='TRANSLATE_VIDEO_SUBTITLES')).toBe(false);
   }finally{manager.dispose();}
 });
 it('inserts beside CC and Settings in the new nested YouTube controls',async()=>{

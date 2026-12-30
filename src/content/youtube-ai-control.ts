@@ -1,4 +1,5 @@
 import { uiIconMarkup } from "../shared/ui-icons";
+import { YOUTUBE_PLAYER_SELECTOR } from "../video/platforms";
 import { videoBusyRing, videoBusyStyles } from "./video-busy";
 
 /** Lives in YouTube's own control bar, including theater mode and fullscreen. */
@@ -21,7 +22,7 @@ export class YouTubeAiControl {
     translateFrame?: () => void, private nativeCaptionChanged?: (enabled: boolean) => void) {
     player.dispatchEvent(new Event("wupage-ai-cc-takeover"));
     player.addEventListener("wupage-ai-cc-takeover", this.superseded);
-    player.querySelectorAll('.wupage-ai-cc-button,.wupage-video-ocr-button,style[data-wupage-video-style="youtube-control"]').forEach(node => node.remove());
+    this.ownNodes('.wupage-ai-cc-button,.wupage-video-ocr-button,style[data-wupage-video-style="youtube-control"]').forEach(node => node.remove());
     this.button.type = "button";
     this.button.className = "ytp-button wupage-ai-cc-button";
     this.button.setAttribute("data-wupage-video-control", "");
@@ -92,7 +93,9 @@ export class YouTubeAiControl {
         || records.some(record => [...record.addedNodes].some(node => node instanceof Element
           && (node.matches(".ytp-subtitles-button") || node.querySelector(".ytp-subtitles-button")))))) this.watchNativeCaptions();
       if (this.shorts) return;
-      if (!this.controls?.isConnected || this.button.parentElement !== (this.settingsButton?.parentElement ?? this.controls)
+      if (!this.controls && !records.some(record => [...record.addedNodes].some(node => node instanceof Element
+        && (node.matches(".ytp-right-controls") || node.querySelector(".ytp-right-controls"))))) return;
+      if (!this.controls?.isConnected || !this.player.contains(this.controls) || this.button.parentElement !== (this.settingsButton?.parentElement ?? this.controls)
         || this.frameButton && this.button.nextElementSibling !== this.frameButton
         || this.style.parentElement !== this.player || records.some(record => this.controls!.contains(record.target)
           && [...record.addedNodes, ...record.removedNodes].some(node => node instanceof Element
@@ -104,17 +107,27 @@ export class YouTubeAiControl {
     this.mount();
   }
 
+  // During channel navigation two live player trees can overlap. Taking the
+  // other player's bar or removing its buttons makes both observers reinsert
+  // their own buttons indefinitely, starving rendering and input.
+  private ownNodes<T extends Element = HTMLElement>(selector: string, root = this.player): T[] {
+    return [...root.querySelectorAll<T>(selector)].filter(node => {
+      const owner = node.closest(YOUTUBE_PLAYER_SELECTOR);
+      return !owner || owner === this.player || !this.player.contains(owner);
+    });
+  }
+
   private watchNativeCaptions(): void {
     if (!this.nativeCaptionChanged) return;
     this.captionObserver.disconnect();
-    this.captionButton = this.player.querySelector<HTMLElement>(".ytp-subtitles-button") ?? undefined;
+    this.captionButton = this.ownNodes(".ytp-subtitles-button")[0];
     if (this.captionButton) this.captionObserver.observe(this.captionButton,
       { attributes: true, attributeFilter: ["aria-pressed"], attributeOldValue: true });
   }
 
   private mount(): void {
     if (this.disposed) return;
-    const controls = this.shorts ? null : this.player.querySelector<HTMLElement>(".ytp-right-controls");
+    const controls = this.shorts ? null : this.ownNodes(".ytp-right-controls")[0];
     if (!controls) {
       this.button.remove(); this.frameButton?.remove();
       this.controls = undefined; this.settingsButton = undefined;
@@ -124,7 +137,7 @@ export class YouTubeAiControl {
     const replaced = controls !== this.controls;
     this.controls = controls;
     // YouTube can clone an existing bar, including our button and its old state.
-    this.player.querySelectorAll<HTMLButtonElement>(".wupage-ai-cc-button").forEach(button => {
+    this.ownNodes<HTMLButtonElement>(".wupage-ai-cc-button").forEach(button => {
       if (button === this.button) return;
       if (replaced || button.hasAttribute("data-wupage-ai-managed")) button.remove();
       else {
@@ -134,10 +147,10 @@ export class YouTubeAiControl {
         button.setAttribute("aria-hidden", "true"); button.disabled = true;
       }
     });
-    this.player.querySelectorAll(".wupage-video-ocr-button").forEach(button => {
+    this.ownNodes(".wupage-video-ocr-button").forEach(button => {
       if (button !== this.frameButton) button.remove();
     });
-    const before = controls.querySelector(".ytp-settings-button");
+    const before = this.ownNodes(".ytp-settings-button", controls)[0] ?? null;
     this.settingsButton = before ?? undefined;
     const parent = before?.parentElement ?? controls;
     if (this.button.parentElement !== parent || (before && !(this.button.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING))) {

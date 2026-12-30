@@ -10,6 +10,15 @@ import { CHATGPT_BUILD } from "../shared/chatgpt-build";
 let current: VideoSubtitleManager | undefined;
 let feature: { ready: Promise<void>; refresh: () => Promise<void> } | undefined;
 
+function youtubeChannel(): boolean {
+  return videoPlatform()?.id === "youtube" && /^\/(?:@[^/]+|(?:channel|c|user)\/[^/]+)(?:\/|$)/u.test(location.pathname);
+}
+
+function isChannelPlayer(video: HTMLVideoElement): boolean {
+  return !!video.closest("#c4-player, ytd-channel-video-player-renderer, #movie_player, ytd-miniplayer")
+    && !video.closest("#channel-banner-player, #inline-preview-player, ytd-video-preview, ytd-moving-thumbnail-renderer, ytd-rich-item-renderer, yt-lockup-view-model, ytd-grid-video-renderer");
+}
+
 export function initVideoSubtitles(): void {
   if (feature || typeof location === "undefined" || typeof document === "undefined" || !/^https?:$/u.test(location.protocol) || !document.documentElement) return;
   const snapshot = createSettingsSnapshot(() => sendRuntimeRequest<ExtensionSettings>({ type: "GET_SETTINGS" }));
@@ -63,6 +72,7 @@ export class VideoSubtitleManager {
   private registered = false;
   private resumePlayback = false;
   private pageMediaKey = mediaKey();
+  private channel = youtubeChannel();
   private readonly pagehide = (event: PageTransitionEvent) => {
     const enabled = [...this.players.values()].filter(player => player.wantsTranslation).map(player => player.video);
     this.dispose();
@@ -74,6 +84,10 @@ export class VideoSubtitleManager {
     }, { once: true });
   };
   private readonly navigate = () => this.schedule();
+  private readonly mediaChanged = (event: Event) => {
+    if (this.channel && (!(event.target instanceof HTMLVideoElement) || !isChannelPlayer(event.target))) return;
+    this.schedule();
+  };
   private readonly scrolled = () => { if (this.players.size >= 12) this.schedule(); };
 
   constructor() {
@@ -82,10 +96,10 @@ export class VideoSubtitleManager {
         && !node.matches("[data-wupage-video],[data-wupage-video-style]")
         && (node.matches("video,disney-web-player") || !!node.querySelector("video") || !!node.shadowRoot)))) this.schedule();
     });
-    this.observer.observe(document.documentElement, { childList: true, subtree: true });
     this.timer = setInterval(() => {
-      if (!this.players.size || [...this.players.values()].some(player => !player.connected)) this.refresh();
-      this.announce();
+      if (this.channel !== youtubeChannel() || !this.channel && !this.players.size
+        || [...this.players.values()].some(player => !player.connected)) this.refresh();
+      else if (this.players.size) this.announce();
     }, 6000);
     window.addEventListener("pagehide", this.pagehide);
     window.addEventListener("pageshow", this.navigate);
@@ -93,8 +107,8 @@ export class VideoSubtitleManager {
     window.addEventListener("scroll", this.scrolled, { passive: true });
     window.addEventListener("resize", this.navigate);
     document.addEventListener("yt-navigate-finish", this.navigate);
-    document.addEventListener("loadedmetadata", this.navigate, true);
-    document.addEventListener("playing", this.navigate, true);
+    document.addEventListener("loadedmetadata", this.mediaChanged, true);
+    document.addEventListener("playing", this.mediaChanged, true);
     this.refresh();
   }
 
@@ -102,9 +116,11 @@ export class VideoSubtitleManager {
     clearTimeout(this.pending); this.pending = setTimeout(() => this.refresh(), 160);
   }
 
-  refresh(): void {
+  refresh(explicit = false): void {
     if (this.disposed) return;
-    if (CHATGPT_BUILD && this.pageMediaKey !== mediaKey()) {
+    const channel = youtubeChannel();
+    if (this.channel !== channel || CHATGPT_BUILD && this.pageMediaKey !== mediaKey()) {
+      this.channel = channel;
       this.stop();
       // Re-read the explicit site preference for the next video. Default manual
       // sessions stop; opted-in sites may start on the newly discovered player.
@@ -114,7 +130,14 @@ export class VideoSubtitleManager {
     this.observer.disconnect();
     const platform = videoPlatform();
     const containers = new Set<HTMLElement>();
-    const candidates = queryVideoRoots(document, root => this.observer.observe(root, { childList: true, subtree: true }))
+    // Channel grids can contain thousands of thumbnails and a full-size video
+    // banner. Use media events instead of observing each grid mutation or
+    // walking all shadow hosts. Keep a trailer's controls when the user pauses.
+    const videos = this.channel
+      ? [...document.querySelectorAll("video")].filter(video => isChannelPlayer(video)
+        && (explicit || !video.paused || this.players.has(video)))
+      : queryVideoRoots(document, root => this.observer.observe(root, { childList: true, subtree: true }));
+    const candidates = videos
       .map(video => ({ video, rect: video.getBoundingClientRect() }))
       .filter(({ video, rect }) => video.title !== "Advertisement" && rect.width >= 160 && rect.height >= 90)
       .map(({ video, rect }) => ({ video, score: this.rank(video, rect) }))
@@ -161,7 +184,7 @@ export class VideoSubtitleManager {
   }
 
   open(): boolean {
-    this.refresh();
+    this.refresh(true);
     const player = this.primary(); if (!player) return false;
     this.pageMediaKey = mediaKey();
     player.video.scrollIntoView?.({ block: "nearest", inline: "nearest" }); player.open(); return true;
@@ -181,8 +204,8 @@ export class VideoSubtitleManager {
     window.removeEventListener("pagehide", this.pagehide); window.removeEventListener("pageshow", this.navigate); window.removeEventListener("popstate", this.navigate);
     window.removeEventListener("scroll", this.scrolled); window.removeEventListener("resize", this.navigate);
     document.removeEventListener("yt-navigate-finish", this.navigate);
-    document.removeEventListener("loadedmetadata", this.navigate, true);
-    document.removeEventListener("playing", this.navigate, true);
+    document.removeEventListener("loadedmetadata", this.mediaChanged, true);
+    document.removeEventListener("playing", this.mediaChanged, true);
     for (const player of this.players.values()) player.dispose(); this.players.clear();
     this.announce(); if (current === this) current = undefined;
   }
